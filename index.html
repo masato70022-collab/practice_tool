@@ -1,0 +1,2079 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>システム練成ツール</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="練成ツール">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1e40af">
+
+<meta name="claude:search" content="ルーター・L3スイッチ・WA(VPNルータ)・PCをつないでIOS風CLIで設定するネットワーク学習用シミュレーター。RIP/OSPF/スタティック、VLAN、L2TPv3、IPsec、bridge ieeeに対応し、サンプルとランダム構成を備えます。Packet Tracerのような教育用ツール。">
+<style>
+:root{--bg:#f4f6f9;--panel:#fff;--text:#1d2733;--sub:#5b6a7a;--line:#c5ced8;--acc:#0a7cff;--ok:#1a9b4b;--cv:#fbfcfe;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171d;--panel:#1b232c;--text:#e6ebf0;--sub:#93a1b0;--line:#34414e;--acc:#4da3ff;--ok:#4cd07d;--cv:#161d25;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12171d;--panel:#1b232c;--text:#e6ebf0;--sub:#93a1b0;--line:#34414e;--acc:#4da3ff;--ok:#4cd07d;--cv:#161d25;color-scheme:dark}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}button{-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
+input,select,textarea{font-size:16px}
+@supports not (aspect-ratio:1/1){#cv{height:min(55vw,440px)}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+header{padding:10px 14px;font-weight:700;border-bottom:1px solid var(--line);background:var(--panel)}
+header small{font-weight:400;color:var(--sub);margin-left:8px}
+.wrap{display:grid;grid-template-columns:1fr 400px;gap:10px;padding:10px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+button{font:inherit;padding:6px 11px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:6px;cursor:pointer}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+button.rst{background:#dc2626;color:#fff;border-color:#dc2626;font-weight:600}
+button.rst:hover{background:#b91c1c;border-color:#b91c1c}
+button.rst.arm{background:#7f1d1d;border-color:#7f1d1d;animation:rstp .7s ease-in-out infinite alternate}
+@keyframes rstp{to{opacity:.7}}
+#cv{width:100%;aspect-ratio:800/440;background:var(--cv);border:1px solid var(--line);border-radius:8px;touch-action:pan-x pan-y pinch-zoom;display:block}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px}
+label{display:block;font-size:12px;color:var(--sub);margin-top:6px}
+input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--text)}
+.con{height:340px;overflow:auto;margin-top:8px;background:#0b1117;color:#d6e2ee;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;padding:6px;border-radius:6px 6px 0 0}
+.pl{display:flex;background:#0b1117;border-radius:0 0 6px 6px;padding:0 6px 6px;color:#7ee0a0;font:12px ui-monospace,Menlo,Consolas,monospace}
+.pl span{white-space:nowrap;padding-top:4px}.pl input{background:#0b1117;color:#d6e2ee;border:0;font:inherit;flex:1;min-width:0;outline:0}
+.hint{font-size:12px;color:var(--sub);margin-top:6px}
+.qk{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.qk button{padding:4px 9px;font-size:12px}
+@media(max-width:900px){.wrap{padding:8px}#cw{overflow:auto;border:1px solid var(--line);border-radius:8px}#cv{min-width:680px;border:0;border-radius:0}.con{height:260px}input,.pl input{font-size:16px}button{min-height:40px}.qk button{min-height:36px}}
+@keyframes vpnflow{to{stroke-dashoffset:-28}}.vf{stroke-dasharray:8 6;animation:vpnflow .8s linear infinite}
+@keyframes ledb{50%{opacity:.25}}.led{animation:ledb 1.2s ease-in-out infinite}
+</style></head><body>
+<noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
+
+<header>システム練成ツール<small>IOS風CLI / スタティック・RIP・OSPF・再配送・ACL</small></header>
+<div class="wrap"><div><div class="tools" id="tools"></div><div id="cw"><svg id="cv"></svg></div>
+<div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで2台を順にクリックすると、ルーターは空いている Gi0/0〜0/3 から順に使います。</div></div>
+<div class="box" id="pn">機器をクリックして選択</div></div>
+<script>
+/* オフライン対応: 初回に開いたあと、ホーム画面のアイコンから圏外でも起動できます */
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
+</script>
+<script>
+/* 起動エラーを画面下に表示 (iPhone等で動かないときの原因確認用) */
+window.addEventListener("error",function(e){try{var d=document.getElementById("errbar");if(!d){d=document.createElement("div");d.id="errbar";d.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99;background:#7f1d1d;color:#fff;font:12px/1.4 monospace;padding:8px 10px;white-space:pre-wrap;max-height:40vh;overflow:auto";(document.body||document.documentElement).appendChild(d)}d.textContent+=(e.message||"error")+" ("+(e.lineno||"?")+":"+(e.colno||"?")+")\n"}catch(x){}});
+</script>
+<script>
+var __defProp = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp.call(b, prop))
+      __defNormalProp(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    }
+  return a;
+};
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+const NS = "http://www.w3.org/2000/svg", cv = document.getElementById("cv"), $ = (id) => document.getElementById(id), IF = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => "GigabitEthernet0/" + i);
+const I = (s) => s.split(".").reduce((a, b) => a * 256 + +b, 0), S = (x) => [x >>> 24, x >>> 16 & 255, x >>> 8 & 255, x & 255].join("."), V = (s) => typeof s === "string" && /^(\d{1,3}\.){3}\d{1,3}$/.test(s) && s.split(".").every((x) => +x < 256), B = (m) => (I(m) >>> 0).toString(2).split("1").length - 1, NET = (ip, m) => (I(ip) & I(m)) >>> 0, MK = (b) => b ? 4294967295 << 32 - b >>> 0 : 0;
+for (let v = 1; v < 100; v++) IF[100 + v] = "Vlan" + v;
+for (let v = 0; v < 10; v++) {
+  IF[2e3 + v] = "Loopback" + v;
+  IF[1e3 + v] = "BVI" + v;
+  IF[50 + v] = "L2TP" + v;
+  IF[3e3 + v] = "Loopback0." + v;
+}
+IF[20] = "GigaEthernet0.0";
+IF[999] = "GigaEthernet1.0";
+for (let v = 0; v < 4; v++) IF[21 + v] = "LAN" + (v + 1);
+for (let v = 0; v < 4; v++) IF[70 + v] = "IPsec" + v;
+let devs = [], links = [], nid = 1, mode = "sel", sel = null, lf = null, drag = null, busy = 0;
+const get = (id) => devs.find((d) => d.id === id), ok = (f) => f.up && V(f.ip) && V(f.mask);
+function addDev(t, x, y) {
+  const l3 = t === "l3", wa = t === "wa";
+  if (l3 || wa) t = "rt";
+  const c = devs.filter((e) => e.t === t && !!e.l3 === l3 && !!e.wa === wa).length + 1, d = { id: nid++, t, l3, wa, x, y, name: (wa ? "WA" : l3 ? "L3SW" : { pc: "PC", sw: "SW", rt: "R" }[t]) + c, out: [], mode: "u", ifs: [] };
+  if (t === "pc") {
+    d.ifs = [{ ip: "", mask: "255.255.255.0", up: 1 }];
+    d.gw = "";
+  }
+  if (t === "rt") {
+    if (wa) {
+      d.pl = [20, 21, 22, 23, 24];
+      d.ifs[20] = { ip: "", mask: "", up: 1, cost: "", acl: {} };
+      [21, 22, 23, 24].forEach((i) => {
+        d.ifs[i] = { up: 1, sw: 1, mode: "access", vlan: 899, hw: 1, acl: {} };
+      });
+      d.ifs[999] = { ip: "", mask: "", up: 1, cost: "", acl: {}, svi: 899 };
+      d.ifs[3e3] = { ip: "", mask: "", up: 1, cost: "", acl: {}, lo: 1 };
+      d.ifs[50] = { ip: "", mask: "", up: 1, cost: "", acl: {}, tun: 1 };
+    } else for (let i = 0; i < (l3 ? 8 : 4); i++) d.ifs.push(l3 ? { ip: "", mask: "", up: 1, cost: "", acl: {}, sw: 1, mode: "access", vlan: 1 } : { ip: "", mask: "", up: 0, cost: "", acl: {} });
+    d.st = [];
+    d.rip = null;
+    d.ospf = null;
+    d.acls = {};
+    d.vl = { 1: "default" };
+    if (wa) d.vpn = { peers: [] };
+  }
+  if (t === "sw") {
+    for (let i = 0; i < 8; i++) d.ifs.push({ up: 1, mode: "access", vlan: 1, sw: 1, acl: {} });
+    d.st = [];
+    d.rip = null;
+    d.ospf = null;
+    d.acls = {};
+    d.vl = { 1: "default" };
+  }
+  devs.push(d);
+  return d;
+}
+const freeIf = (d, o) => {
+  const L = d.pl ? o && o.t === "rt" ? d.pl : [...d.pl.slice(1), d.pl[0]] : [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => d.ifs[i]);
+  for (const i of L) if (!links.some((l) => l.a === d.id && l.ia === i || l.b === d.id && l.ib === i)) return i;
+  return null;
+};
+function mkLink(a, b) {
+  const ia = freeIf(get(a), get(b)), ib = freeIf(get(b), get(a));
+  if (ia === null || ib === null) return 0;
+  links.push({ a, b, ia, ib });
+  return 1;
+}
+const pm = (f) => f.mode || "access", pv = (f) => f.vlan || 1, carries = (f, v) => pm(f) === "trunk" ? !f.allow || f.allow.includes(v) : pv(f) === v, isL2 = (d, q) => d.t === "sw" || !!(d.ifs[q] && d.ifs[q].sw);
+let tdep = 0;
+const tsrcIp = (D, f) => f.tsrcIx != null ? (D.ifs[f.tsrcIx] || {}).ip || "" : f.tsrc || "", srcIx = (r, s) => {
+  let m = /^(?:loopback|lo)(\d+)(?:\.\d+)?$/i.exec(s);
+  if (m) {
+    const x = +m[1];
+    return r.ifs[3e3 + x] ? 3e3 + x : -1;
+  }
+  m = /^vlan(\d+)$/i.exec(s);
+  if (m) {
+    const x = 100 + +m[1];
+    return r.ifs[x] ? x : -1;
+  }
+  const i = ifIdx(s);
+  return i >= 0 && r.ifs[i] && !r.ifs[i].hw ? i : -1;
+};
+function l2s(D, f) {
+  if (!/^l2tpv[23]$/.test(f.enc || "")) return { err: "l2tp encapsulation (l2tpv2/l2tpv3) \u304C\u672A\u8A2D\u5B9A" };
+  const src = tsrcIp(D, f);
+  if (tdep > 1 || !src || !f.tdst) return { err: "l2tp source / l2tp peer \u672A\u8A2D\u5B9A" + (f.tsrcIx != null && !src ? " (" + IF[f.tsrcIx] + " \u306BIP\u30A2\u30C9\u30EC\u30B9\u304C\u3042\u308A\u307E\u305B\u3093)" : "") };
+  if (!owns(D, src)) return { err: "source " + src + " \u304C\u3053\u306E\u6A5F\u5668\u306B\u3042\u308A\u307E\u305B\u3093" };
+  const B2 = devs.find((d) => d !== D && owns(d, f.tdst));
+  if (!B2) return { err: "\u5BFE\u5411 " + f.tdst + " \u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093" };
+  let bp = -1;
+  B2.ifs.forEach((g, p) => {
+    if (g.tun && g.enc === f.enc && tsrcIp(B2, g) === f.tdst && g.tdst === src && (g.key || "") === (f.key || "")) bp = p;
+  });
+  if (bp < 0) return { err: "\u5BFE\u5411\u5074\u306E\u8A2D\u5B9A\u304C\u4E00\u81F4\u3057\u307E\u305B\u3093 (encapsulation/source/peer/key)" };
+  const pD = D.vpn && peersOf(D).find((x) => x.ip === f.tdst), pB = B2.vpn && peersOf(B2).find((x) => x.ip === src);
+  let ips = 0;
+  if (pD || pB) {
+    if (!pD) return { err: "L2TP/IPsec: \u3053\u306E\u6A5F\u5668\u306B vpn peer " + f.tdst + " \u304C\u3042\u308A\u307E\u305B\u3093 (\u5BFE\u5411\u306F\u8A2D\u5B9A\u6E08\u307F)" };
+    if (!pB) return { err: "L2TP/IPsec: \u5BFE\u5411\u306B vpn peer " + src + " \u304C\u3042\u308A\u307E\u305B\u3093" };
+    tdep++;
+    let x;
+    try {
+      x = tunnel(D, pD, 0);
+    } finally {
+      tdep--;
+    }
+    if (!x.B || x.B !== B2) return { err: "L2TP/IPsec: IPsec\u672A\u78BA\u7ACB (" + (x.err || "\u5BFE\u5411\u4E0D\u4E00\u81F4") + ")" };
+    ips = 1;
+  }
+  tdep++;
+  let u, w;
+  try {
+    u = fwd(D, f.tdst, src, 1);
+    if (u.ok) w = fwd(B2, src, f.tdst, 1);
+  } finally {
+    tdep--;
+  }
+  return !u.ok ? { err: "\u5BFE\u5411\u306B\u5230\u9054\u3067\u304D\u307E\u305B\u3093 (" + u.err + ")" } : !w.ok ? { err: "\u5BFE\u5411\u304B\u3089\u306E\u623B\u308A\u304C\u5230\u9054\u3067\u304D\u307E\u305B\u3093 (" + w.err + ")" } : { ok: 1, B: B2, bp, u, ips };
+}
+;
+function reach(d, i) {
+  const res = [], q = [], seen = /* @__PURE__ */ new Set([d.id + ":" + (i >= 100 ? i - 100 : "x")]);
+  const send = (D, p, v, path) => {
+    const f = D.ifs[p], tag = !!f && isL2(D, p) && pm(f) === "trunk";
+    if (f && f.tun) {
+      const t = l2s(D, f);
+      if (t.ok) q.push([t.B.id, t.bp, [...path, ...t.u.path.slice(1, -1)], false, v]);
+      return;
+    }
+    links.forEach((l) => {
+      if (l.a === D.id && l.ia === p) q.push([l.b, l.ib, path, tag, v]);
+      else if (l.b === D.id && l.ib === p) q.push([l.a, l.ia, path, tag, v]);
+    });
+  };
+  if (i >= 100) {
+    const v = i - 100;
+    d.ifs.forEach((f, p) => {
+      if (p < 100 && isL2(d, p) && carries(f, v)) send(d, p, v, [d.id]);
+    });
+  } else send(d, i, 0, [d.id]);
+  while (q.length) {
+    const [x, xp, path, tag, v] = q.shift(), X = get(x);
+    if (isL2(X, xp)) {
+      const f = X.ifs[xp];
+      let w;
+      if (tag) {
+        if (pm(f) !== "trunk" || !carries(f, v)) continue;
+        w = v;
+      } else w = pm(f) === "trunk" ? 1 : pv(f);
+      const k = x + ":" + w;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const pp = [...path, x];
+      if (X.ifs[100 + w]) res.push({ d: X, i: 100 + w, path: pp });
+      X.ifs.forEach((g, p) => {
+        if (p < 100 && p !== xp && isL2(X, p) && carries(g, w)) send(X, p, w, pp);
+      });
+    } else if (!tag && X !== d) res.push({ d: X, i: xp, path: [...path, x] });
+  }
+  return res;
+}
+function reachOld(d, i) {
+  const res = [], seen = /* @__PURE__ */ new Set([d.id]), q = [];
+  links.forEach((l) => {
+    if (l.a === d.id && (d.t !== "rt" || l.ia === i)) q.push([l.b, l.ib, [d.id]]);
+    else if (l.b === d.id && (d.t !== "rt" || l.ib === i)) q.push([l.a, l.ia, [d.id]]);
+  });
+  while (q.length) {
+    const [x, xi, p] = q.shift(), D = get(x), pp = [...p, x];
+    if (D.t === "sw") {
+      if (seen.has(x)) continue;
+      seen.add(x);
+      links.forEach((l) => {
+        if (l.a === x) q.push([l.b, l.ib, pp]);
+        else if (l.b === x) q.push([l.a, l.ia, pp]);
+      });
+    } else if (D !== d) res.push({ d: D, i: xi, path: pp });
+  }
+  return res;
+}
+const cn = (r) => r.ifs.map((f, i) => ok(f) ? { i, f, n: NET(f.ip, f.mask), b: B(f.mask) } : 0).filter(Boolean), cls = (ip) => {
+  const a = +ip.split(".")[0];
+  return (I(ip) & (a < 128 ? 4278190080 : a < 192 ? 4294901760 : 4294967040)) >>> 0;
+}, rc = (r, f) => r.rip && ok(f) && r.rip.nets.some((x) => cls(x) === cls(f.ip)), oc = (r, f) => r.ospf && ok(f) && r.ospf.nets.some((s) => (I(f.ip) & ~s.w) >>> 0 === (s.n & ~s.w) >>> 0);
+const adj = (r, cov, key) => {
+  const o = [];
+  r.ifs.forEach((f, i) => {
+    if (!cov(r, f) || r[key].pas.includes(IF[i])) return;
+    reach(r, i).forEach((e) => {
+      const g = e.d.ifs[e.i];
+      if (e.d.t === "rt" && e.d[key] && ok(g) && cov(e.d, g) && !e.d[key].pas.includes(IF[e.i]) && NET(g.ip, g.mask) === NET(f.ip, f.mask) && B(g.mask) === B(f.mask)) o.push({ r, i, o: e.d, oi: e.i });
+    });
+  });
+  return o;
+};
+function tables() {
+  const rts = devs.filter((d) => d.t === "rt");
+  let T = {};
+  for (let pass = 0; pass < 4; pass++) {
+    const N = {};
+    rts.forEach((r) => {
+      const L = N[r.id] = [], C = cn(r);
+      C.forEach((c) => L.push({ n: c.n, b: c.b, t: "C", ad: 0, m: 0, oi: c.i }));
+      r.st.forEach((s) => {
+        const c = C.find((c2) => (I(s.nh) & MK(c2.b)) >>> 0 === c2.n);
+        if (c) L.push({ n: s.n, b: s.b, t: "S", ad: 1, m: 0, nh: s.nh, oi: c.i });
+      });
+    });
+    const inst = (r, e) => {
+      const L = N[r.id];
+      if (L.some((c) => c.n === e.n && c.b === e.b && c.ad <= e.ad)) return;
+      N[r.id] = L.filter((c) => c.n !== e.n || c.b !== e.b);
+      N[r.id].push(e);
+    }, P = (r) => T[r.id] || N[r.id], src = (r, nm) => {
+      const a = [], cv2 = nm === "rip" ? rc : oc;
+      P(r).forEach((e) => {
+        if (!e.b) return;
+        const t = e.t;
+        if (nm === "static" ? t === "S" : nm === "connected" ? t === "C" : nm === "rip" ? t === "R" || t === "C" && cv2(r, r.ifs[e.oi]) : t[0] === "O" || t === "C" && cv2(r, r.ifs[e.oi])) a.push(e);
+      });
+      return a;
+    };
+    const R = {};
+    rts.filter((r) => r.rip).forEach((r) => {
+      const m = R[r.id] = /* @__PURE__ */ new Map(), put = (e, v) => {
+        const k = e.n + "/" + e.b;
+        if (!m.has(k) || v < m.get(k).m) m.set(k, { n: e.n, b: e.b, m: v });
+      };
+      cn(r).forEach((c) => {
+        if (rc(r, c.f)) put(c, 0);
+      });
+      r.rip.redis.forEach((x) => src(r, x.s).forEach((e) => put(e, x.m)));
+      if (r.rip.def) put({ n: 0, b: 0 }, 1);
+    });
+    const A = rts.filter((r) => r.rip).flatMap((r) => adj(r, rc, "rip"));
+    const cb = (x) => {
+      const a = x >>> 24;
+      return a < 128 ? 8 : a < 192 ? 16 : 24;
+    }, cl = (x) => (x & MK(cb(x))) >>> 0;
+    for (let k = 0; k < 16; k++) A.forEach((a) => R[a.o.id].forEach((v) => {
+      let n = v.n, b = v.b;
+      const g = a.o.ifs[a.oi], p = a.o.rip;
+      if (b) {
+        if (cl(n) !== cl(I(g.ip))) {
+          if (p.ver !== 2 || !p.noauto) {
+            n = cl(n);
+            b = cb(n);
+          }
+        } else if (p.ver !== 2 && b !== B(g.mask)) return;
+      }
+      const key = n + "/" + b, mm = v.m + 1;
+      if (mm >= 16) return;
+      const c = R[a.r.id].get(key);
+      if (!c || mm < c.m) R[a.r.id].set(key, { n, b, m: mm, nh: g.ip, oi: a.i });
+    }));
+    const _unused = 0;
+    rts.filter((r) => r.rip).forEach((r) => R[r.id].forEach((v) => {
+      if (v.nh) inst(r, { n: v.n, b: v.b, t: "R", ad: 120, m: v.m, nh: v.nh, oi: v.oi });
+    }));
+    const O = rts.filter((r) => r.ospf), AO = O.flatMap((r) => adj(r, oc, "ospf"));
+    O.forEach((r) => {
+      const dist = { [r.id]: 0 }, first = {}, done = /* @__PURE__ */ new Set(), best = {};
+      for (; ; ) {
+        let u = null;
+        for (const k in dist) if (!done.has(+k) && (u === null || dist[k] < dist[u])) u = k;
+        if (u === null) break;
+        u = +u;
+        done.add(u);
+        AO.filter((a) => a.r.id === u).forEach((a) => {
+          const c = dist[u] + (+a.r.ifs[a.i].cost || 1);
+          if (dist[a.o.id] === void 0 || c < dist[a.o.id]) {
+            dist[a.o.id] = c;
+            first[a.o.id] = u === r.id ? a : first[u];
+          }
+        });
+      }
+      const add = (e, t, m, tie, f) => {
+        const k = e.n + "/" + e.b, c = best[k];
+        if (!c || t < c.t || t === c.t && (m < c.m || m === c.m && tie < c.tie)) best[k] = { n: e.n, b: e.b, t, m, tie, nh: f.o.ifs[f.oi].ip, oi: f.i };
+      };
+      O.forEach((x) => {
+        if (x === r || dist[x.id] === void 0) return;
+        const f = first[x.id];
+        cn(x).forEach((c) => {
+          if (oc(x, c.f)) add(c, 1, dist[x.id] + (+c.f.cost || 1), 0, f);
+        });
+        x.ospf.redis.forEach((rd) => src(x, rd.s).forEach((e) => {
+          if (!(rd.s === "connected" && oc(x, x.ifs[e.oi]))) add(e, rd.ty === 1 ? 2 : 3, rd.ty === 1 ? rd.m + dist[x.id] : rd.m, dist[x.id], f);
+        }));
+        if (x.ospf.def && (x.ospf.def === 2 || P(x).some((e) => !e.b))) add({ n: 0, b: 0 }, 3, 1, dist[x.id], f);
+      });
+      Object.values(best).forEach((e) => inst(r, { n: e.n, b: e.b, t: e.t === 1 ? "O" : e.t === 2 ? "O E1" : "O E2", ad: 110, m: e.m, nh: e.nh, oi: e.oi }));
+    });
+    T = N;
+  }
+  return T;
+}
+function route(r, ip, T) {
+  const x = I(ip);
+  let b = null;
+  T[r.id].forEach((e) => {
+    if ((x & MK(e.b)) >>> 0 !== e.n) return;
+    if (!b || e.b > b.b || e.b === b.b && (e.ad < b.ad || e.ad === b.ad && e.m < b.m)) b = e;
+  });
+  return b;
+}
+const owns = (d, ip) => d.ifs.some((f) => ok(f) && f.ip === ip), mt = (x, ip) => (I(ip) & ~x[1]) >>> 0 === (x[0] & ~x[1]) >>> 0;
+function acl(r, i, dir, s, d) {
+  const nm = r.ifs[i].acl[dir];
+  if (!nm) return 1;
+  const rs = r.acls[nm] || [];
+  if (!rs.length) return 1;
+  for (const x of rs) {
+    if (x.p === "tcp" || x.p === "udp") continue;
+    if (mt(x.s, s) && mt(x.d, d)) return x.a === "permit";
+  }
+  return 0;
+}
+let cfgV = 0;
+const ipsecDiag = (r, f) => {
+  if (!f.up) return "shutdown";
+  if (!f.map) return "ipsec map \u672A\u8A2D\u5B9A";
+  const P = (r.ipsProf || {})[f.map];
+  if (!P) return "ipsec profile " + f.map + " \u304C\u672A\u5B9A\u7FA9";
+  if (!P.peer) return "profile \u306B peer \u304C\u3042\u308A\u307E\u305B\u3093";
+  if (!P.ipol) return "profile \u306B ipsec policy \u304C\u3042\u308A\u307E\u305B\u3093";
+  if (!P.ike) return "profile \u306B ike policy \u304C\u3042\u308A\u307E\u305B\u3093";
+  const ip = (r.ipsPol || {})[P.ipol], ik = (r.ikePol || {})[P.ike];
+  if (!ip) return "ipsec policy " + P.ipol + " \u304C\u672A\u5B9A\u7FA9";
+  if (!ik) return "ike policy " + P.ike + " \u304C\u672A\u5B9A\u7FA9";
+  if (!ik.mode) return "IKE policy \u306E mode \u304C\u672A\u8A2D\u5B9A";
+  if (!ik.lid || !ik.rid) return "IKE policy \u306E local-id / remote-id (WAN\u30A2\u30C9\u30EC\u30B9) \u304C\u672A\u8A2D\u5B9A";
+  if (!ik.psk) return "IKE policy \u306E pre-shared-key \u304C\u672A\u8A2D\u5B9A";
+  if (!(r.ikeProp || {})[ik.prop]) return "IKE policy \u306E proposal \u304C\u672A\u8A2D\u5B9A/\u672A\u5B9A\u7FA9";
+  if (!(r.ipsProp || {})[ip.prop]) return "ipsec policy \u306E proposal \u304C\u672A\u8A2D\u5B9A/\u672A\u5B9A\u7FA9";
+  if (!ip.lid || !ip.rid) return "ipsec policy \u306E local-id / remote-id (\u30EB\u30FC\u30D7\u30D0\u30C3\u30AF/32) \u304C\u672A\u8A2D\u5B9A";
+  return "";
+};
+function ipsecPeers(r) {
+  const ps = [];
+  r.ifs.forEach((f, i) => {
+    if (!f || f.ipn == null || ipsecDiag(r, f)) return;
+    const P = r.ipsProf[f.map], ip = r.ipsPol[P.ipol], ik = r.ikePol[P.ike], q = pfx(ip.rid);
+    ps.push({ ip: P.peer, psk: ik.psk, mode: ik.mode, lid: ik.lid, rid: ik.rid, ikp: r.ikeProp[ik.prop], ipp: r.ipsProp[ip.prop], sl: ip.lid, sr: ip.rid, ifx: i, prof: f.map, nets: q ? [{ n: NET(q[0], q[1]), b: B(q[1]) }] : [] });
+  });
+  return ps;
+}
+const peersOf = (r) => {
+  if (!r.vpn) return [];
+  if (r._sv !== cfgV) {
+    r._sv = cfgV;
+    r.vpn.peers = ipsecPeers(r);
+  }
+  return r.vpn.peers;
+};
+const vpnPeer = (r, ip) => r.vpn && peersOf(r).find((p) => p.nets.some((x) => (I(ip) & MK(x.b)) >>> 0 === x.n));
+function tunnel(r, p, dep) {
+  const B2 = devs.find((d) => d.vpn && owns(d, p.ip));
+  if (!B2) return { err: "IKE\u5931\u6557: \u5BFE\u5411 " + p.ip + " \u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093" };
+  const q = peersOf(B2).find((x) => owns(r, x.ip));
+  if (!q) return { err: "IKE\u5931\u6557: \u5BFE\u5411\u5074\u306EIPsec\u30A4\u30F3\u30BF\u30FC\u30D5\u30A7\u30FC\u30B9\u304C\u7121\u52B9\u3067\u3059 (shutdown / ipsec map\u30FBprofile\u30FBpolicy \u304C\u672A\u8A2D\u5B9A)" };
+  if (!owns(r, p.lid)) return { err: "IKE\u5931\u6557: IKE policy \u306E local-id " + p.lid + " \u304C\u81EA\u6A5F\u306EWAN\u30A2\u30C9\u30EC\u30B9\u3067\u306F\u3042\u308A\u307E\u305B\u3093" };
+  if (q.psk !== p.psk) return { err: "IKE\u5931\u6557: \u4E8B\u524D\u5171\u6709\u9375\u304C\u4E0D\u4E00\u81F4" };
+  if (p.mode !== q.mode) return { err: "IKE\u5931\u6557: mode \u304C\u4E0D\u4E00\u81F4 (aggressive / main)" };
+  if (p.lid !== q.rid || p.rid !== q.lid) return { err: "IKE\u5931\u6557: IKE policy \u306E local-id / remote-id (WAN\u30A2\u30C9\u30EC\u30B9) \u304C\u5BFE\u5411\u3068\u5BFE\u5FDC\u3057\u3066\u3044\u307E\u305B\u3093" };
+  if (p.ikp.enc !== q.ikp.enc || p.ikp.auth !== q.ikp.auth) return { err: "IKE\u5931\u6557: IKE\u30D7\u30ED\u30DD\u30FC\u30B6\u30EB(\u6697\u53F7/\u8A8D\u8A3C)\u304C\u4E0D\u4E00\u81F4" };
+  if (p.ipp.proto !== q.ipp.proto || p.ipp.enc !== q.ipp.enc || p.ipp.auth !== q.ipp.auth) return { err: "IPsec\u5931\u6557: IPsec\u30D7\u30ED\u30DD\u30FC\u30B6\u30EB(\u6697\u53F7/\u8A8D\u8A3C)\u304C\u4E0D\u4E00\u81F4" };
+  if (p.sl !== q.sr || p.sr !== q.sl) return { err: "IPsec\u5931\u6557: ipsec policy \u306E local-id / remote-id (\u30EB\u30FC\u30D7\u30D0\u30C3\u30AF/32) \u304C\u5BFE\u5411\u3068\u5BFE\u5FDC\u3057\u3066\u3044\u307E\u305B\u3093" };
+  if (dep > 1) return { err: "VPN\u518D\u5E30\u8D85\u904E" };
+  const u = fwd(r, p.ip, void 0, dep + 1);
+  if (!u.ok) return { err: "IKE\u5931\u6557: \u5BFE\u5411\u306B\u5230\u9054\u3067\u304D\u307E\u305B\u3093 (" + u.err + ")" };
+  const w = fwd(B2, q.ip, void 0, dep + 1);
+  if (!w.ok) return { err: "IKE\u5931\u6557: \u5BFE\u5411\u304B\u3089\u306E\u623B\u308A\u304C\u5230\u9054\u3067\u304D\u307E\u305B\u3093 (" + w.err + ")" };
+  return { B: B2, u };
+}
+function fwd(s, dip, sip, dep = 0) {
+  const T = tables(), path = [s.id], hops = [];
+  let cur2 = s;
+  if (s.t === "sw") return { err: s.name + ": L2\u30B9\u30A4\u30C3\u30C1\u306B\u306FIP\u304C\u3042\u308A\u307E\u305B\u3093", path, hops };
+  for (let k = 0; k < 30; k++) {
+    if (owns(cur2, dip)) return { ok: 1, path, sip, hops };
+    let nh, oi;
+    if (cur2.t === "pc") {
+      const f = cur2.ifs[0];
+      if (!ok(f)) return { err: cur2.name + ": IP\u672A\u8A2D\u5B9A", path, hops };
+      oi = 0;
+      nh = NET(dip, f.mask) === NET(f.ip, f.mask) ? dip : cur2.gw;
+      if (!V(nh)) return { err: cur2.name + ": GW\u672A\u8A2D\u5B9A", path, hops };
+    } else if (cur2.vpn && vpnPeer(cur2, dip)) {
+      const p = vpnPeer(cur2, dip), t = tunnel(cur2, p, dep);
+      if (t.err) return { err: cur2.name + ": " + t.err, path, hops };
+      sip = sip || cur2.ifs.find((f) => f && ok(f)).ip;
+      path.push(...t.u.path.slice(1));
+      hops.push(...t.u.hops);
+      cur2 = t.B;
+      continue;
+    } else {
+      const e2 = route(cur2, dip, T);
+      if (!e2) return { err: cur2.name + ": Destination net unreachable", path, hops };
+      oi = e2.oi;
+      nh = e2.t === "C" ? dip : e2.nh;
+    }
+    sip = sip || cur2.ifs[oi].ip;
+    if (cur2.t === "rt" && !acl(cur2, oi, "out", sip, dip)) return { err: cur2.name + " " + IF[oi] + " outACL\u3067\u62D2\u5426", path, hops };
+    const e = reach(cur2, oi).find((x) => {
+      const f = x.d.ifs[x.i];
+      return ok(f) && f.ip === nh;
+    });
+    if (!e) return { err: cur2.name + ": ARP\u5931\u6557 " + nh, path, hops };
+    if (e.d.t === "rt" && !acl(e.d, e.i, "in", sip, dip)) return { err: e.d.name + " " + IF[e.i] + " inACL\u3067\u62D2\u5426", path: [...path, ...e.path.slice(1)], hops };
+    path.push(...e.path.slice(1));
+    hops.push({ n: e.d.name, ip: e.d.ifs[e.i].ip });
+    cur2 = e.d;
+  }
+  return { err: "TTL expired", path, hops };
+}
+const say = (d, t) => {
+  d.out.push(t);
+  if (d.out.length > 300) d.out.shift();
+};
+function doPing(d, ip) {
+  if (!V(ip)) return "% Unrecognized host or address";
+  const f = fwd(d, ip), dst = devs.find((x) => owns(x, ip)), r = f.ok && fwd(dst, f.sip, ip);
+  say(d, "Sending 5, 100-byte ICMP Echos to " + ip + ":");
+  if (f.ok && r.ok) {
+    say(d, "!!!!!");
+    say(d, "Success rate is 100 percent (5/5)");
+    play(f.path, r.path);
+  } else {
+    say(d, f.ok ? "....." : "U.U.U");
+    say(d, "Success rate is 0 percent (0/5)  [" + (f.err || r.err) + "]");
+    play(f.path, f.ok ? r.path : 0);
+  }
+}
+function trace(d, ip) {
+  if (!V(ip)) return "% Unrecognized host or address";
+  const f = fwd(d, ip);
+  say(d, "Tracing the route to " + ip);
+  f.hops.forEach((h, i) => say(d, ` ${i + 1}  ${h.ip}  (${h.n})`));
+  if (!f.ok) say(d, "  * " + f.err);
+  play(f.path);
+}
+function play(a, b) {
+  if (busy) return;
+  busy = 1;
+  setTimeout(() => anim(a).then(() => b ? anim(b) : 0).then(() => {
+    busy = 0;
+    draw();
+  }), 0);
+}
+function anim(ids) {
+  const pts = ids.map((i) => {
+    const d = get(i);
+    return [d.x, d.y];
+  }), dot = el("circle", { r: 7, fill: "#1a9b4b", stroke: "#fff", "stroke-width": 1.5 });
+  return new Promise((res) => {
+    let sg = 0, t0 = null;
+    const step = (ts) => {
+      if (t0 === null) t0 = ts;
+      let k = (ts - t0) / 350;
+      if (k >= 1) {
+        sg++;
+        t0 = ts;
+        k = 0;
+      }
+      if (sg >= pts.length - 1) {
+        dot.remove();
+        return res();
+      }
+      const [a, b] = [pts[sg], pts[sg + 1]];
+      dot.setAttribute("cx", a[0] + (b[0] - a[0]) * k);
+      dot.setAttribute("cy", a[1] + (b[1] - a[1]) * k);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+const cmds = [], cmd = (m, p, f) => cmds.push([m, p.split(" "), f]), prompt = (d) => {
+  const f = d.mode === "i" && d.ifs[d.ctx];
+  if (f && f.ipn != null) return d.name + "(config-IPsec" + f.ipn + ")#";
+  const s = String(d.sub || "").slice(0, 12);
+  return d.name + { u: ">", p: "#", c: "(config)#", i: "(config-if)#", r: "(config-router)#", o: "(config-router)#", v: "(config-vlan)#", a: "(config-ike-proposal-[" + s + "])#", b: "(config-ike-policy-[" + s + "])#", d: "(config-ipsec-proposal-[" + s + "])#", e: "(config-ipsec-policy-[" + s + "])#", f: "(config-ipsec-profile-[" + s + "])#" }[d.mode];
+}, ifIdx = (s) => {
+  let m = /^g\w*?(\d)\/(\d)$/i.exec(s);
+  if (m) return +m[1] === 0 && +m[2] < 8 ? +m[2] : -1;
+  m = /^g\w*?(\d)\.(\d)$/i.exec(s);
+  if (m) {
+    const a = +m[1], b = +m[2];
+    return a === 0 && b === 0 ? 20 : a === 1 && b === 0 ? 999 : -1;
+  }
+  return -1;
+}, cf = (r) => r.ifs[r.ctx], RP = (r) => r.mode === "r" ? r.rip : r.ospf;
+cmd("u", "enable", (r) => {
+  r.mode = "p";
+});
+cmd("p", "disable", (r) => {
+  r.mode = "u";
+});
+cmd("p", "exit", (r) => {
+  r.mode = "u";
+});
+cmd("p", "configure terminal", (r) => {
+  r.mode = "c";
+});
+cmd("p", "write memory", (r) => say(r, "Building configuration...\n[OK]"));
+cmd("ciorvabdef", "end", (r) => {
+  r.mode = "p";
+});
+cmd("c", "exit", (r) => {
+  r.mode = "p";
+});
+cmd("iorabdef", "exit", (r) => {
+  r.mode = "c";
+});
+cmd("up", "ping *", (r, a) => doPing(r, a[0]));
+cmd("up", "traceroute *", (r, a) => trace(r, a[0]));
+cmd("up", "show ip route", (r) => {
+  const T = tables()[r.id];
+  say(r, "Codes: C - connected, S - static, R - RIP, O - OSPF, E2 - external type 2, * - default");
+  [...T].sort((a, b) => a.n - b.n || a.b - b.b).forEach((e) => say(r, e.t.padEnd(4) + (e.b ? " " : "*") + " " + S(e.n) + "/" + e.b + (e.t === "C" ? " is directly connected, " + IF[e.oi] : ` [${e.ad}/${e.m}] via ${e.nh}, ${IF[e.oi]}`)));
+  if (!T.length) say(r, "(\u7D4C\u8DEF\u306A\u3057)");
+});
+cmd("up", "show ip interface brief", (r) => {
+  say(r, "Interface".padEnd(23) + "IP-Address".padEnd(16) + "Status");
+  r.ifs.forEach((f, i) => f.hw || say(r, IF[i].padEnd(23) + (f.ip || "unassigned").padEnd(16) + (f.up ? "up" : "administratively down")));
+});
+cmd("up", "show ip protocols", (r) => {
+  if (!r.rip && !r.ospf) say(r, "(\u52D5\u7684\u30EB\u30FC\u30C6\u30A3\u30F3\u30B0\u7121\u52B9)");
+  if (r.rip) {
+    say(r, 'Routing Protocol is "rip"');
+    say(r, "  Version " + r.rip.ver + ", auto-summary " + (r.rip.ver === 2 && r.rip.noauto ? "disabled" : "enabled"));
+    say(r, "  Redistributing: " + (r.rip.redis.map((x) => x.s + " (metric " + x.m + ")").join(", ") || "rip"));
+    say(r, "  Networks: " + r.rip.nets.join(" "));
+    say(r, "  Neighbors: " + adj(r, rc, "rip").map((a) => a.o.ifs[a.oi].ip).join(" "));
+  }
+  if (r.ospf) {
+    say(r, `Routing Protocol is "ospf ${r.ospf.pid}"`);
+    say(r, "  Redistributing: " + (r.ospf.redis.map((x) => x.s + " (metric " + x.m + ")").join(", ") || "ospf"));
+    r.ospf.nets.forEach((s) => say(r, `  ${S(s.n)} ${S(s.w)} area ${s.a}`));
+  }
+});
+cmd("up", "show ip ospf neighbor", (r) => {
+  if (!r.ospf) return "% OSPF not enabled";
+  say(r, "Neighbor      Address          Interface");
+  adj(r, oc, "ospf").forEach((a) => say(r, a.o.name.padEnd(13) + " " + a.o.ifs[a.oi].ip.padEnd(16) + " " + IF[a.i] + "  FULL"));
+});
+cmd("up", "show access-lists", (r) => {
+  for (const k in r.acls) r.acls[k].forEach((x) => say(r, x.raw));
+});
+cmd("up", "show running-config", (r) => {
+  const g = () => say(r, "");
+  say(r, "hostname " + r.name);
+  if (r.ieee) {
+    g();
+    say(r, "bridge ieee enable");
+  }
+  ipsecRun(r, g);
+  Object.keys(r.vl || {}).forEach((v) => {
+    if (v != 1) {
+      g();
+      say(r, "vlan " + v + "\n name " + r.vl[v]);
+    }
+  });
+  ifOrd(r).forEach((i) => {
+    const f = r.ifs[i];
+    if (f.hw) return;
+    g();
+    say(r, "interface " + IF[i]);
+    if (f.tun) {
+      if (f.enc) say(r, " l2tp encapsulation " + f.enc);
+      if (f.tsrcIx != null) say(r, " l2tp source " + IF[f.tsrcIx]);
+      else if (f.tsrc) say(r, " l2tp source " + f.tsrc);
+      if (f.tdst) say(r, " l2tp peer " + f.tdst);
+      if (f.key) say(r, " l2tp key " + f.key);
+    }
+    if (f.ipn != null) {
+      if (f.unnum) say(r, " ip address unnumbered");
+      if (f.mss) say(r, " ip tcp adjust-mss " + f.mss);
+      if (f.map) say(r, " ipsec map " + f.map);
+    }
+    if (r.l3 && i < 100 && !f.sw && !f.bg) say(r, " no switchport");
+    if (f.ip) say(r, " ip address " + f.ip + (r.wa ? "/" + B(f.mask) : " " + f.mask));
+    else if (r.wa && !f.bg && f.ipn == null) say(r, " no ip address");
+    if (f.bg) say(r, " bridge ieee " + f.bg);
+    else if (f.sw) say(r, " switchport mode " + pm(f) + (pm(f) === "trunk" ? f.allow ? "\n switchport trunk allowed vlan " + f.allow.join(",") : "" : "\n switchport access vlan " + pv(f)));
+    if (f.cost) say(r, " ip ospf cost " + f.cost);
+    for (const k in f.acl) say(r, " ip access-group " + f.acl[k] + " " + k);
+    if (!f.up) say(r, " shutdown");
+    else if (r.wa) say(r, " no shutdown");
+  });
+  if (r.st.length) g();
+  r.st.forEach((s) => say(r, r.wa ? s.b ? `ip route ${S(s.n)}/${s.b} ${s.nh}` : `ip route default ${s.nh}` : `ip route ${S(s.n)} ${S(MK(s.b))} ${s.nh}`));
+  if (r.rip) {
+    g();
+    say(r, "router rip");
+    if (r.rip.ver === 2) say(r, " version 2");
+    if (r.rip.noauto) say(r, " no auto-summary");
+    r.rip.nets.forEach((x) => say(r, " network " + x + (r.wa ? "/" + clen(x) : "")));
+    r.rip.redis.forEach((x) => say(r, " redistribute " + x.s + " metric " + x.m));
+    if (r.rip.def) say(r, " default-information originate");
+    r.rip.pas.forEach((x) => say(r, " passive-interface " + x));
+  }
+  if (r.ospf) {
+    g();
+    say(r, "router ospf " + r.ospf.pid);
+    r.ospf.nets.forEach((s) => say(r, r.wa ? ` network ${S(s.n)}/${B(S(~s.w >>> 0))} area ${s.a}` : ` network ${S(s.n)} ${S(s.w)} area ${s.a}`));
+    r.ospf.redis.forEach((x) => say(r, " redistribute " + x.s + " metric " + x.m + " metric-type " + (x.ty || 2) + " subnets"));
+    if (r.ospf.def) say(r, " default-information originate" + (r.ospf.def === 2 ? " always" : ""));
+    r.ospf.pas.forEach((x) => say(r, " passive-interface " + x));
+  }
+  if (Object.keys(r.acls || {}).length) g();
+  for (const k in r.acls) r.acls[k].forEach((x) => say(r, x.raw));
+  if (r.led && (r.led.l2tp || r.led.ipsec)) g();
+  if (r.led) {
+    if (r.led.l2tp) say(r, "led vpn l2tp");
+    if (r.led.ipsec) say(r, "led vpn ipsec");
+  }
+});
+cmd("c", "hostname *", (r, a) => {
+  r.name = a[0];
+});
+function mkIf(r, k, n) {
+  k = k.toLowerCase();
+  const mk = (i, o) => {
+    r.ifs[i] = r.ifs[i] || Object.assign({ ip: "", mask: "", up: 1, cost: "", acl: {} }, o);
+    r.ctx = i;
+    r.mode = "i";
+  };
+  if (k[0] === "l" && k[1] === "o") {
+    if (!(n >= 0 && n < 10)) return "% Loopback \u306F 0-9";
+    mk((r.wa ? 3e3 : 2e3) + n, { lo: 1 });
+  } else if (k === "bvi") {
+    if (!r.ieee) return "% bridge ieee \u304C\u7121\u52B9\u3067\u3059 (bridge ieee enable \u3092\u5148\u306B\u8A2D\u5B9A)";
+    if (!(n >= 1 && n < 10)) return "% bridge\u756A\u53F7\u306F1-9";
+    r.br = r.br || {};
+    r.br[n] = 1;
+    mk(1e3 + n, { svi: 900 + n });
+  } else if (k === "l2tp") {
+    if (!r.wa) return "% L2TP\u306FWA\u30B7\u30EA\u30FC\u30BA\u306E\u307F";
+    if (!(n >= 0 && n < 10)) return "% L2TP0-L2TP9";
+    mk(50 + n, { tun: 1 });
+  } else if (k === "ipsec") {
+    if (!r.wa) return "% IPsec\u306FWA\u30B7\u30EA\u30FC\u30BA\u306E\u307F";
+    if (!(n >= 0 && n < 4)) return "% IPsec0-IPsec3";
+    mk(70 + n, { ipn: n, up: 0 });
+  } else if (k === "vlan") {
+    if (!r.l3 && !r.wa) return "% SVI\u306FL3\u30B9\u30A4\u30C3\u30C1/WA\u306E\u307F";
+    if (!(n > 0 && n < 100)) return "% VLAN\u756A\u53F7\u306F1-99";
+    r.vl[n] = r.vl[n] || nv(n);
+    mk(100 + n, { svi: n });
+  } else return "% Invalid interface";
+}
+cmd("c", "interface *", (r, a) => {
+  const m = /^(loopback|lo|bvi|vlan)0?\.?(\d+)$/i.exec(a[0]), m2 = /^l2tp(\d+)$/i.exec(a[0]), m3 = /^ipsec(\d+)$/i.exec(a[0]);
+  if (m) return mkIf(r, m[1], +m[2]);
+  if (m3) return mkIf(r, "ipsec", +m3[1]);
+  if (m2) return mkIf(r, "l2tp", +m2[1]);
+  if (/^l2tp/i.test(a[0])) return "% L2TP \u306E\u30A4\u30F3\u30BF\u30FC\u30D5\u30A7\u30FC\u30B9\u540D\u306F L2TP0, L2TP1, ... \u3067\u3059";
+  const i = ifIdx(a[0]);
+  if (i < 0 || !r.ifs[i]) return "% Invalid interface";
+  r.ctx = i;
+  r.mode = "i";
+});
+cmd("c", "interface * *", (r, a) => /^l2tp$/i.test(a[0]) ? /^\d+$/.test(a[1]) ? mkIf(r, "l2tp", +a[1]) : "% L2TP \u306E\u30A4\u30F3\u30BF\u30FC\u30D5\u30A7\u30FC\u30B9\u540D\u306F L2TP0, L2TP1, ... \u3067\u3059" : /^(loopback|lo|bvi|vlan)$/i.test(a[0]) ? mkIf(r, a[0], +String(a[1]).replace(/^0\./, "")) : "% Invalid interface");
+cmd("c", "bridge ieee enable", (r) => {
+  r.ieee = 1;
+  r.br = r.br || {};
+});
+cmd("c", "bridge irb enable", () => {
+});
+["l2tp", "ipsec"].forEach((k) => {
+  cmd("c", "led vpn " + k, (r) => {
+    if (!r.wa) return "% LED\u306FWA\u30B7\u30EA\u30FC\u30BA\u306E\u307F";
+    (r.led = r.led || {})[k] = 1;
+  });
+  cmd("c", "no led vpn " + k, (r) => {
+    if (!r.wa) return "% LED\u306FWA\u30B7\u30EA\u30FC\u30BA\u306E\u307F";
+    if (r.led) delete r.led[k];
+  });
+});
+const pfx = (s) => {
+  const m = /^([\d.]+)\/(\d{1,2})$/.exec(s);
+  return m && +m[2] <= 32 ? [m[1], S(MK(+m[2]))] : null;
+}, sub = (r, t) => {
+  r._ip = 1;
+  run(r, t);
+  r._ip = 0;
+};
+cmd("i", "ip address *", (r, a) => {
+  if (!r.wa) return "% Incomplete command";
+  if (a[0] === "unnumbered") {
+    if (cf(r).ipn == null) return "% unnumbered \u306F IPsec \u30A4\u30F3\u30BF\u30FC\u30D5\u30A7\u30FC\u30B9\u3067\u306E\u307F\u8A2D\u5B9A\u3067\u304D\u307E\u3059";
+    cf(r).unnum = 1;
+    return;
+  }
+  const p = pfx(a[0]);
+  if (!p) return "% Invalid address (\u4F8B 192.168.1.1/24)";
+  sub(r, ["ip", "address", ...p]);
+});
+cmd("c", "ip route * *", (r, a) => {
+  if (!r.wa) return "% Incomplete command";
+  if (a[0] === "default") return sub(r, ["ip", "route", "0.0.0.0", "0.0.0.0", a[1]]);
+  const p = pfx(a[0]);
+  if (!p) return "% Invalid (\u4F8B ip route 192.168.20.0/24 192.168.1.2)";
+  sub(r, ["ip", "route", ...p, a[1]]);
+});
+cmd("c", "ip route default *", (r, a) => {
+  if (!r.wa) return "% Incomplete command";
+  sub(r, ["ip", "route", "0.0.0.0", "0.0.0.0", a[0]]);
+});
+cmd("c", "no ip route * *", (r, a) => {
+  if (r.wa && a[0] === "default") return sub(r, ["no", "ip", "route", "0.0.0.0", "0.0.0.0", a[1]]);
+  if (!r.wa && V(a[0]) && V(a[1])) {
+    r.st = r.st.filter((s) => !(s.n === NET(a[0], a[1]) && s.b === B(a[1])));
+    return;
+  }
+  const p = pfx(a[0]);
+  if (!r.wa || !p) return "% Invalid";
+  sub(r, ["no", "ip", "route", ...p, a[1]]);
+});
+cmd("c", "no ip route default", (r) => {
+  r.st = r.st.filter((s) => !(s.b === 0));
+});
+cmd("c", "no ip route default *", (r, a) => {
+  sub(r, ["no", "ip", "route", "0.0.0.0", "0.0.0.0", a[0]]);
+});
+cmd("c", "bridge * route ip", () => {
+});
+const rmBr = (r, n) => {
+  if (r.br) delete r.br[n];
+  r.ifs.forEach((f) => {
+    if (f.hw && f.vlan === 900 + n) f.vlan = 899;
+    if (f.bg === n) {
+      delete f.bg;
+      if (f.svi !== 899) {
+        f.sw = 0;
+        f.vlan = 1;
+      }
+    }
+  });
+  delete r.ifs[1e3 + n];
+};
+cmd("c", "no bridge ieee enable", (r) => {
+  Object.keys(r.br || {}).forEach((n) => rmBr(r, +n));
+  r.ieee = 0;
+});
+cmd("i", "bridge ieee *", (r, a) => {
+  if (a[0] === "enable") {
+    r.ieee = 1;
+    r.br = r.br || {};
+    return;
+  }
+  const n = +a[0], f = cf(r);
+  if (!r.ieee) return "% bridge ieee \u304C\u7121\u52B9\u3067\u3059 (bridge ieee enable \u3092\u5148\u306B\u8A2D\u5B9A)";
+  if (!(n >= 1 && n < 10)) return "% bridge\u756A\u53F7\u306F1-9";
+  if (f.ip) return "% IP\u30A2\u30C9\u30EC\u30B9\u3092\u524A\u9664\u3057\u3066\u304B\u3089\u8A2D\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044";
+  r.br = r.br || {};
+  r.br[n] = 1;
+  if (f.svi === 899) {
+    r.ifs.forEach((g) => {
+      if (g.hw) g.vlan = 900 + n;
+    });
+    f.bg = n;
+    return;
+  }
+  f.bg = n;
+  f.sw = 1;
+  f.mode = "access";
+  f.vlan = 900 + n;
+});
+cmd("i", "no bridge ieee *", (r, a) => {
+  if (a[0] !== "enable") return "% Invalid input (no bridge ieee enable / no bridge ieee)";
+  Object.keys(r.br || {}).forEach((n) => rmBr(r, +n));
+  r.ieee = 0;
+});
+cmd("i", "no bridge ieee", (r) => {
+  const f = cf(r);
+  if (f.svi === 899) {
+    r.ifs.forEach((g) => {
+      if (g.hw) g.vlan = 899;
+    });
+    delete f.bg;
+    return;
+  }
+  delete f.bg;
+  f.sw = 0;
+  f.vlan = 1;
+});
+const tnl = (r, k, a) => {
+  const f = cf(r);
+  if (!f.tun) return "% L2TP\u30A4\u30F3\u30BF\u30FC\u30D5\u30A7\u30FC\u30B9\u3067\u306E\u307F\u8A2D\u5B9A\u3067\u304D\u307E\u3059";
+  if (k === "source") {
+    const s = a.join("");
+    if (a.length === 1 && V(a[0])) {
+      f.tsrc = a[0];
+      delete f.tsrcIx;
+    } else {
+      const ix = srcIx(r, s);
+      if (ix < 0) return "% Invalid source (IP\u30A2\u30C9\u30EC\u30B9 \u307E\u305F\u306F \u30A4\u30F3\u30BF\u30FC\u30D5\u30A7\u30FC\u30B9\u3002\u4F8B: l2tp source 192.168.101.2 / l2tp source GigaEthernet0.0 / l2tp source loopback0.0)";
+      f.tsrcIx = ix;
+      delete f.tsrc;
+    }
+  } else if (k === "destination") {
+    if (!V(a[0])) return "% Invalid address (\u5BFE\u5411\u306EIP\u30A2\u30C9\u30EC\u30B9\u3092\u6307\u5B9A)";
+    f.tdst = a[0];
+  } else f.key = a[0];
+};
+["tunnel", "l2tp"].forEach((w) => {
+  cmd("i", w + " source **", (r, a) => tnl(r, "source", a));
+  cmd("i", w + " destination *", (r, a) => tnl(r, "destination", a));
+  cmd("i", w + " key *", (r, a) => tnl(r, "key", a));
+});
+cmd("i", "l2tp peer *", (r, a) => tnl(r, "destination", a));
+cmd("i", "no l2tp source", (r) => {
+  const f = cf(r);
+  delete f.tsrc;
+  delete f.tsrcIx;
+});
+cmd("i", "no l2tp peer", (r) => {
+  delete cf(r).tdst;
+});
+cmd("i", "no l2tp key", (r) => {
+  delete cf(r).key;
+});
+["l2tpv3", "l2tpv2"].forEach((v) => {
+  cmd("i", "l2tp encapsulation " + v, (r) => {
+    if (!cf(r).tun) return "% L2TP\u30A4\u30F3\u30BF\u30FC\u30D5\u30A7\u30FC\u30B9\u3067\u306E\u307F\u8A2D\u5B9A\u3067\u304D\u307E\u3059";
+    cf(r).enc = v;
+  });
+});
+cmd("i", "l2tp encapsulation *", () => "% \u5BFE\u5FDC: l2tp encapsulation l2tpv3 / l2tpv2");
+cmd("i", "no l2tp encapsulation", (r) => {
+  delete cf(r).enc;
+});
+cmd("i", "encapsulation *", () => "% \u5BFE\u5FDC: encapsulation l2tpv2 / l2tpv3");
+cmd("i", "no encapsulation", (r) => {
+  delete cf(r).enc;
+});
+cmd("up", "show bridge", (r) => {
+  const ks = Object.keys(r.br || {});
+  if (!ks.length) say(r, "(bridge\u672A\u8A2D\u5B9A)");
+  ks.forEach((n) => {
+    say(r, "Bridge group " + n + " (IEEE spanning tree)");
+    r.ifs.forEach((f, i) => {
+      if (f.bg == n) say(r, "  " + IF[i]);
+    });
+    const b = r.ifs[1e3 + +n];
+    if (b) say(r, "  BVI" + n + " " + (b.ip || "unassigned"));
+  });
+});
+cmd("up", "show l2tp", (r) => {
+  let c = 0;
+  r.ifs.forEach((f, i) => {
+    if (f.tun) {
+      c++;
+      const t = l2s(r, f);
+      say(r, IF[i] + "  " + (f.enc || "encap\u672A\u8A2D\u5B9A") + "  source " + (f.tsrcIx != null ? IF[f.tsrcIx] + "(" + (tsrcIp(r, f) || "IP\u672A\u8A2D\u5B9A") + ")" : f.tsrc || "-") + "  peer " + (f.tdst || "-") + "  " + (t.ok ? t.ips ? "UP (L2TP/IPsec established)" : "UP (L2TP established)" : "DOWN (" + t.err + ")"));
+    }
+  });
+  if (!c) say(r, "(L2TP\u30C8\u30F3\u30CD\u30EB\u306A\u3057)");
+});
+cmd("c", "ip route * * *", (r, a) => {
+  if (r.wa && !r._ip) return "% WA\u30B7\u30EA\u30FC\u30BA\u306F ip route 192.168.20.0/24 192.168.1.2 \u306E\u5F62\u5F0F\u3067\u6307\u5B9A\u3057\u307E\u3059";
+  if (!a.every(V)) return "% Invalid address";
+  if (!cmask(a[1])) return "% Invalid mask";
+  const n = NET(a[0], a[1]), b = B(a[1]);
+  if (n !== I(a[0])) return "% Inconsistent address and mask (\u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u30A2\u30C9\u30EC\u30B9: " + S(n) + ")";
+  r.st = r.st.filter((s) => !(s.n === n && s.b === b && s.nh === a[2]));
+  r.st.push({ n, b, nh: a[2] });
+});
+cmd("c", "no ip route * * *", (r, a) => {
+  r.st = r.st.filter((s) => !(s.n === NET(a[0], a[1]) && s.b === B(a[1]) && s.nh === a[2]));
+});
+cmd("c", "router rip", (r) => {
+  r.rip = r.rip || { nets: [], redis: [], def: 0, pas: [], ver: 1, noauto: 0 };
+  r.mode = "r";
+});
+cmd("c", "router ospf *", (r, a) => {
+  r.ospf = r.ospf || { pid: a[0], nets: [], redis: [], def: 0, pas: [] };
+  r.mode = "o";
+});
+cmd("c", "no router rip", (r) => {
+  r.rip = null;
+});
+cmd("c", "no router ospf *", (r) => {
+  r.ospf = null;
+});
+cmd("c", "access-list **", (r, a) => {
+  const [nm, ac, ...t] = a, std = +nm < 100;
+  if (ac !== "permit" && ac !== "deny") return "% permit/deny \u3092\u6307\u5B9A";
+  let p = "ip", i = 0;
+  if (!std) p = t[i++];
+  const sp = () => {
+    const x = t[i++];
+    if (x === "any") return [0, 4294967295];
+    if (x === "host") return [I(t[i++]), 0];
+    if (!V(x)) return [0, 4294967295];
+    return [I(x), V(t[i]) ? I(t[i++]) : 0];
+  };
+  const s = sp(), d = std ? [0, 4294967295] : sp();
+  (r.acls[nm] = r.acls[nm] || []).push({ a: ac, p, s, d, raw: "access-list " + a.join(" ") });
+});
+cmd("c", "no access-list *", (r, a) => {
+  delete r.acls[a[0]];
+});
+cmd("i", "ip address * *", (r, a) => {
+  if (cf(r).sw && !cf(r).svi) return "% \u30B9\u30A4\u30C3\u30C1\u30DD\u30FC\u30C8\u306B\u306FIP\u30A2\u30C9\u30EC\u30B9\u3092\u8A2D\u5B9A\u3067\u304D\u307E\u305B\u3093 (no switchport \u3067\u30EB\u30FC\u30C6\u30C3\u30C9\u30DD\u30FC\u30C8\u306B\u3057\u3066\u304F\u3060\u3055\u3044)";
+  if (r.wa && !r._ip) return "% WA\u30B7\u30EA\u30FC\u30BA\u306F ip address 192.168.1.1/24 \u306E\u5F62\u5F0F\u3067\u6307\u5B9A\u3057\u307E\u3059";
+  if (!V(a[0]) || !cmask(a[1]) || a[1] === "0.0.0.0") return "% Bad mask";
+  const n = NET(a[0], a[1]), bc = (n | ~I(a[1])) >>> 0;
+  if (B(a[1]) < 31 && (I(a[0]) === n || I(a[0]) === bc)) return "% Bad IP address: \u30CD\u30C3\u30C8\u30EF\u30FC\u30AF/\u30D6\u30ED\u30FC\u30C9\u30AD\u30E3\u30B9\u30C8\u30A2\u30C9\u30EC\u30B9\u306F\u4F7F\u3048\u307E\u305B\u3093";
+  cf(r).ip = a[0];
+  cf(r).mask = a[1];
+});
+cmd("i", "no ip address", (r) => {
+  cf(r).ip = "";
+  cf(r).mask = "";
+});
+cmd("i", "shutdown", (r) => {
+  cf(r).up = 0;
+});
+cmd("i", "no shutdown", (r) => {
+  cf(r).up = 1;
+});
+cmd("i", "description **", () => {
+});
+cmd("i", "ip ospf cost *", (r, a) => {
+  cf(r).cost = a[0];
+});
+cmd("i", "ip access-group * *", (r, a) => {
+  if (a[1] !== "in" && a[1] !== "out") return "% in/out";
+  cf(r).acl[a[1]] = a[0];
+});
+cmd("i", "no ip access-group * *", (r, a) => {
+  delete cf(r).acl[a[1]];
+});
+const cmask = (m) => V(m) && MK(B(m)) === I(m) >>> 0;
+const ifOrd = (r) => {
+  const g = (i) => i < 50 || i === 999 ? 0 : i >= 2e3 ? 1 : i < 100 ? 2 : 3, k = (i) => i === 999 ? 24.5 : i;
+  return Object.keys(r.ifs).map(Number).sort((a, b) => g(a) - g(b) || k(a) - k(b));
+};
+const clen = (x) => +x.split(".")[0] < 128 ? 8 : +x.split(".")[0] < 192 ? 16 : 24, wnet = (r, a) => {
+  const p = pfx(a);
+  if (!p || !V(p[0])) return "% WA\u30B7\u30EA\u30FC\u30BA\u306F network 192.168.2.0/24 \u306E\u5F62\u5F0F\u3067\u6307\u5B9A\u3057\u307E\u3059";
+  if (NET(p[0], p[1]) !== I(p[0]) >>> 0) return "% Inconsistent address and mask (\u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u30A2\u30C9\u30EC\u30B9: " + S(NET(p[0], p[1])) + "/" + B(p[1]) + ")";
+  return p;
+};
+cmd("r", "network *", (r, a) => {
+  if (r.wa && !r._ip) {
+    const p = wnet(r, a[0]);
+    if (typeof p === "string") return p;
+    if (B(p[1]) !== clen(p[0])) return "% RIP \u306E network \u306F\u30AF\u30E9\u30B9\u30D5\u30EB\u3067\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044 (\u4F8B " + S(cls(p[0])) + "/" + clen(p[0]) + ")";
+    return sub(r, ["network", p[0]]);
+  }
+  if (!V(a[0])) return "% Invalid address";
+  if (cls(a[0]) !== I(a[0])) return "% Invalid network: \u30AF\u30E9\u30B9\u30D5\u30EB\u306E\u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u30A2\u30C9\u30EC\u30B9\u3092\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044 (\u4F8B " + S(cls(a[0])) + ")";
+  if (!r.rip.nets.includes(a[0])) r.rip.nets.push(a[0]);
+});
+cmd("r", "no network *", (r, a) => {
+  const x = r.wa ? String(a[0]).split("/")[0] : a[0];
+  r.rip.nets = r.rip.nets.filter((y) => y !== x);
+});
+cmd("o", "network * area *", (r, a) => {
+  if (!r.wa) return "% Incomplete command";
+  const p = wnet(r, a[0]);
+  if (typeof p === "string") return p;
+  sub(r, ["network", p[0], S(~I(p[1]) >>> 0), "area", a[1]]);
+});
+cmd("o", "network * * area *", (r, a) => {
+  if (r.wa && !r._ip) return "% WA\u30B7\u30EA\u30FC\u30BA\u306F network 192.168.0.0/16 area 0 \u306E\u5F62\u5F0F\u3067\u6307\u5B9A\u3057\u307E\u3059";
+  if (!V(a[0]) || !V(a[1])) return "% Invalid address";
+  const m = ~I(a[1]) >>> 0;
+  if (!cmask(S(m))) return "% Invalid wildcard mask";
+  if ((I(a[0]) & I(a[1])) >>> 0 !== 0) return "% Inconsistent address and wildcard: \u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u30A2\u30C9\u30EC\u30B9\u306B\u3057\u3066\u304F\u3060\u3055\u3044 (\u4F8B " + S((I(a[0]) & m) >>> 0) + ")";
+  if (!r.ospf.nets.some((s) => s.n === I(a[0]) && s.w === I(a[1]))) r.ospf.nets.push({ n: I(a[0]), w: I(a[1]), a: a[2] });
+});
+cmd("o", "no network * * area *", (r, a) => {
+  r.ospf.nets = r.ospf.nets.filter((s) => !(s.n === I(a[0]) && s.w === I(a[1])));
+});
+cmd("ro", "redistribute **", (r, a) => {
+  const s = ["static", "connected", "rip", "ospf"].find((x) => x.startsWith((a[0] || "?").toLowerCase()));
+  if (!s) return "% static|connected|rip|ospf";
+  const k = a.indexOf("metric"), t = a.indexOf("metric-type"), m = k >= 0 ? +a[k + 1] : r.mode === "r" ? r.rip.dm || 1 : 20, P = RP(r);
+  P.redis = P.redis.filter((x) => x.s !== s);
+  P.redis.push({ s, m, ty: t >= 0 && a[t + 1] === "1" ? 1 : 2 });
+});
+cmd("ro", "no redistribute **", (r, a) => {
+  const P = RP(r);
+  P.redis = P.redis.filter((x) => !x.s.startsWith(a[0] || "?"));
+});
+cmd("ro", "default-information originate **", (r, a) => {
+  RP(r).def = a.includes("always") ? 2 : 1;
+});
+cmd("ro", "passive-interface *", (r, a) => {
+  const i = ifIdx(a[0]);
+  if (i < 0) return "% Invalid interface";
+  RP(r).pas.push(IF[i]);
+});
+cmd("ro", "router-id *", () => {
+});
+cmd("r", "version *", (r, a) => {
+  if (a[0] !== "1" && a[0] !== "2") return "% version 1|2";
+  r.rip.ver = +a[0];
+});
+cmd("r", "no auto-summary", (r) => {
+  r.rip.noauto = 1;
+});
+cmd("r", "auto-summary", (r) => {
+  r.rip.noauto = 0;
+});
+cmd("r", "default-metric *", (r, a) => {
+  r.rip.dm = +a[0] || 1;
+});
+cmd("c", "ip routing", () => {
+});
+const nv = (v) => "VLAN" + String(v).padStart(4, "0");
+cmd("c", "vlan *", (r, a) => {
+  const v = +a[0];
+  if (!(v > 0 && v < 100)) return "% VLAN\u756A\u53F7\u306F1-99";
+  r.vl[v] = r.vl[v] || nv(v);
+  r.ctx = v;
+  r.mode = "v";
+});
+cmd("c", "no vlan *", (r, a) => {
+  delete r.vl[+a[0]];
+});
+cmd("v", "name *", (r, a) => {
+  r.vl[r.ctx] = a[0];
+});
+cmd("v", "exit", (r) => {
+  r.mode = "c";
+});
+cmd("c", "interface vlan *", (r, a) => {
+  const v = +a[0];
+  if (!r.l3 && !r.wa) return "% SVI\u306FL3\u30B9\u30A4\u30C3\u30C1/WA\u306E\u307F";
+  if (!(v > 0 && v < 100)) return "% VLAN\u756A\u53F7\u306F1-99";
+  r.vl[v] = r.vl[v] || nv(v);
+  r.ifs[100 + v] = r.ifs[100 + v] || { ip: "", mask: "", up: 1, cost: "", acl: {}, svi: v };
+  r.ctx = 100 + v;
+  r.mode = "i";
+});
+cmd("c", "no interface vlan *", (r, a) => {
+  delete r.ifs[100 + +a[0]];
+});
+const HM = ["hmac-sha1", "hmac-sha2-256", "hmac-sha2-384", "hmac-sha2-512", "hmac-md5"], ENC = ["aes128-cbc", "aes192-cbc", "aes256-cbc", "3des-cbc", "des-cbc"], mkObj = (r, k, n, init, m) => {
+  if (!r.wa) return "% IPsec\u306FWA\u30B7\u30EA\u30FC\u30BA\u306E\u307F";
+  if (!/^[A-Za-z0-9_\-]+$/.test(n)) return "% \u540D\u524D\u306F\u82F1\u6570\u5B57\u3068 _ - \u306E\u307F";
+  r[k] = r[k] || {};
+  r[k][n] = r[k][n] || init();
+  r.sub = n;
+  r.mode = m;
+}, cur = (r, k) => r[k][r.sub], selOk = (s) => {
+  const p = pfx(s);
+  return p && V(p[0]);
+};
+cmd("c", "ike proposal *", (r, a) => mkObj(r, "ikeProp", a[0], () => ({ enc: "", auth: "", life: "" }), "a"));
+cmd("c", "ike policy *", (r, a) => mkObj(r, "ikePol", a[0], () => ({ mode: "", lid: "", rid: "", prop: "", psk: "" }), "b"));
+cmd("c", "ipsec proposal *", (r, a) => mkObj(r, "ipsProp", a[0], () => ({ proto: "", enc: "", auth: "", life: "" }), "d"));
+cmd("c", "ipsec policy *", (r, a) => mkObj(r, "ipsPol", a[0], () => ({ prop: "", lid: "", rid: "", rekey: 0 }), "e"));
+cmd("c", "ipsec profile *", (r, a) => mkObj(r, "ipsProf", a[0], () => ({ mode: "", ipol: "", ike: "", peer: "" }), "f"));
+[["ike proposal", "ikeProp"], ["ike policy", "ikePol"], ["ipsec proposal", "ipsProp"], ["ipsec policy", "ipsPol"], ["ipsec profile", "ipsProf"]].forEach(([w, k]) => cmd("c", "no " + w + " *", (r, a) => {
+  if (r[k]) delete r[k][a[0]];
+}));
+cmd("a", "encryption-algorithm *", (r, a) => {
+  if (!ENC.includes(a[0])) return "% \u5BFE\u5FDC: " + ENC.join(" / ");
+  cur(r, "ikeProp").enc = a[0];
+});
+cmd("a", "authentication-algorithm *", (r, a) => {
+  if (!HM.includes(a[0])) return "% \u5BFE\u5FDC: " + HM.join(" / ");
+  cur(r, "ikeProp").auth = a[0];
+});
+cmd("ad", "lifetime *", (r, a) => {
+  if (!/^\d+$/.test(a[0]) || +a[0] < 60 || +a[0] > 86400) return "% lifetime \u306F 60-86400 (\u79D2)";
+  cur(r, r.mode === "a" ? "ikeProp" : "ipsProp").life = a[0];
+});
+cmd("b", "mode *", (r, a) => {
+  if (!["aggressive", "main"].includes(a[0])) return "% \u5BFE\u5FDC: aggressive / main";
+  cur(r, "ikePol").mode = a[0];
+});
+cmd("b", "local-id address *", (r, a) => {
+  if (!V(a[0])) return "% Invalid address (\u81EA\u5206\u306EWAN\u306E\u30A2\u30C9\u30EC\u30B9)";
+  cur(r, "ikePol").lid = a[0];
+});
+cmd("b", "remote-id address *", (r, a) => {
+  if (!V(a[0])) return "% Invalid address (\u5BFE\u5411\u306EWAN\u306E\u30A2\u30C9\u30EC\u30B9)";
+  cur(r, "ikePol").rid = a[0];
+});
+cmd("be", "proposal *", (r, a) => {
+  const ik = r.mode === "b", k = ik ? "ikeProp" : "ipsProp";
+  if (!(r[k] || {})[a[0]]) return "% " + (ik ? "ike" : "ipsec") + " proposal " + a[0] + " \u304C\u672A\u5B9A\u7FA9\u3067\u3059";
+  cur(r, ik ? "ikePol" : "ipsPol").prop = a[0];
+});
+cmd("b", "pre-shared-key plain *", (r, a) => {
+  cur(r, "ikePol").psk = a[0];
+});
+cmd("d", "protocol esp enc-algo * auth-algo *", (r, a) => {
+  if (!ENC.includes(a[0])) return "% enc-algo \u5BFE\u5FDC: " + ENC.join(" / ");
+  if (!HM.includes(a[1])) return "% auth-algo \u5BFE\u5FDC: " + HM.join(" / ");
+  const x = cur(r, "ipsProp");
+  x.proto = "esp";
+  x.enc = a[0];
+  x.auth = a[1];
+});
+cmd("e", "local-id *", (r, a) => {
+  if (!selOk(a[0])) return "% Invalid (\u81EA\u5206\u306E\u30EB\u30FC\u30D7\u30D0\u30C3\u30AF\u30A2\u30C9\u30EC\u30B9/32 \u4F8B: local-id 172.16.24.1/32)";
+  cur(r, "ipsPol").lid = a[0];
+});
+cmd("e", "remote-id *", (r, a) => {
+  if (!selOk(a[0])) return "% Invalid (\u5BFE\u5411\u306E\u30EB\u30FC\u30D7\u30D0\u30C3\u30AF\u30A2\u30C9\u30EC\u30B9/32 \u4F8B: remote-id 172.16.24.2/32)";
+  cur(r, "ipsPol").rid = a[0];
+});
+cmd("e", "no rekey enable", (r) => {
+  cur(r, "ipsPol").rekey = 0;
+});
+cmd("e", "rekey enable", (r) => {
+  cur(r, "ipsPol").rekey = 1;
+});
+cmd("f", "mode *", (r, a) => {
+  if (a[0] !== "tunnel") return "% \u5BFE\u5FDC: tunnel";
+  cur(r, "ipsProf").mode = "tunnel";
+});
+cmd("f", "ipsec policy *", (r, a) => {
+  if (!(r.ipsPol || {})[a[0]]) return "% ipsec policy " + a[0] + " \u304C\u672A\u5B9A\u7FA9\u3067\u3059";
+  cur(r, "ipsProf").ipol = a[0];
+});
+cmd("f", "ike policy *", (r, a) => {
+  if (!(r.ikePol || {})[a[0]]) return "% ike policy " + a[0] + " \u304C\u672A\u5B9A\u7FA9\u3067\u3059";
+  cur(r, "ipsProf").ike = a[0];
+});
+cmd("f", "peer *", (r, a) => {
+  if (!V(a[0])) return "% Invalid address (\u5BFE\u5411\u306EWAN\u306E\u30A2\u30C9\u30EC\u30B9)";
+  cur(r, "ipsProf").peer = a[0];
+});
+cmd("i", "ip tcp adjust-mss *", (r, a) => {
+  cf(r).mss = a[0];
+});
+cmd("i", "ipsec map *", (r, a) => {
+  const f = cf(r);
+  if (f.ipn == null) return "% IPsec\u30A4\u30F3\u30BF\u30FC\u30D5\u30A7\u30FC\u30B9 (interface IPsec0) \u3067\u306E\u307F\u8A2D\u5B9A\u3067\u304D\u307E\u3059";
+  if (!(r.ipsProf || {})[a[0]]) return "% ipsec profile " + a[0] + " \u304C\u672A\u5B9A\u7FA9\u3067\u3059";
+  f.map = a[0];
+});
+cmd("i", "no ipsec map", (r) => {
+  delete cf(r).map;
+});
+cmd("c", "save", (r) => say(r, "Building configuration...\n[OK]"));
+cmd("pc", "reboot", (r) => say(r, "(\u30B7\u30DF\u30E5\u30EC\u30FC\u30BF\u3067\u306F\u518D\u8D77\u52D5\u3057\u307E\u305B\u3093\u3002\u8A2D\u5B9A\u306F\u305D\u306E\u307E\u307E\u4FDD\u6301\u3055\u308C\u307E\u3059)"));
+cmd("up", "show vpn", (r) => {
+  if (!r.vpn) return "% VPN\u306FWA\u30B7\u30EA\u30FC\u30BA\u306E\u307F";
+  let c = 0;
+  r.ifs.forEach((f, i) => {
+    if (!f || f.ipn == null) return;
+    c++;
+    const d = ipsecDiag(r, f), P = peersOf(r).find((x) => x.ifx === i);
+    if (d || !P) {
+      say(r, IF[i] + "  DOWN (" + d + ")");
+      return;
+    }
+    const t = tunnel(r, P, 0);
+    say(r, IF[i] + "  profile " + f.map + "  peer(WAN) " + P.ip + "  IKE/IPsec: " + (t.err ? "DOWN (" + t.err + ")" : "UP (" + P.mode + " / ESP)"));
+    say(r, "  selector local " + P.sl + "  remote " + P.sr);
+  });
+  if (!c) say(r, "(IPsec\u30A4\u30F3\u30BF\u30FC\u30D5\u30A7\u30FC\u30B9\u306A\u3057)");
+});
+function ipsecRun(r, g) {
+  const P = (o, f) => Object.keys(o || {}).forEach(f);
+  P(r.ikeProp, (n) => {
+    const x = r.ikeProp[n];
+    g();
+    say(r, "ike proposal " + n);
+    if (x.enc) say(r, " encryption-algorithm " + x.enc);
+    if (x.auth) say(r, " authentication-algorithm " + x.auth);
+    if (x.life) say(r, " lifetime " + x.life);
+  });
+  P(r.ikePol, (n) => {
+    const x = r.ikePol[n];
+    g();
+    say(r, "ike policy " + n);
+    if (x.mode) say(r, " mode " + x.mode);
+    if (x.lid) say(r, " local-id address " + x.lid);
+    if (x.rid) say(r, " remote-id address " + x.rid);
+    if (x.prop) say(r, " proposal " + x.prop);
+    if (x.psk) say(r, " pre-shared-key plain " + x.psk);
+  });
+  P(r.ipsProp, (n) => {
+    const x = r.ipsProp[n];
+    g();
+    say(r, "ipsec proposal " + n);
+    if (x.enc) say(r, " protocol esp enc-algo " + x.enc + " auth-algo " + x.auth);
+    if (x.life) say(r, " lifetime " + x.life);
+  });
+  P(r.ipsPol, (n) => {
+    const x = r.ipsPol[n];
+    g();
+    say(r, "ipsec policy " + n);
+    if (x.prop) say(r, " proposal " + x.prop);
+    if (x.lid) say(r, " local-id " + x.lid);
+    if (x.rid) say(r, " remote-id " + x.rid);
+    say(r, x.rekey ? " rekey enable" : " no rekey enable");
+  });
+  P(r.ipsProf, (n) => {
+    const x = r.ipsProf[n];
+    g();
+    say(r, "ipsec profile " + n);
+    if (x.mode) say(r, " mode " + x.mode);
+    if (x.ipol) say(r, " ipsec policy " + x.ipol);
+    if (x.ike) say(r, " ike policy " + x.ike);
+    if (x.peer) say(r, " peer " + x.peer);
+  });
+}
+cmd("i", "switchport", (r) => {
+  const f = cf(r);
+  if (f.ip) say(r, "(IP\u30A2\u30C9\u30EC\u30B9\u3092\u524A\u9664\u3057\u307E\u3057\u305F)");
+  f.ip = "";
+  f.mask = "";
+  f.sw = 1;
+  f.mode = f.mode || "access";
+  f.vlan = f.vlan || 1;
+});
+cmd("i", "no switchport", (r) => {
+  const f = cf(r);
+  if (f.bg) return "% bridge ieee \u3092\u89E3\u9664\u3057\u3066\u304F\u3060\u3055\u3044 (no bridge ieee)";
+  f.sw = 0;
+});
+cmd("i", "switchport mode *", (r, a) => {
+  const m = ["access", "trunk"].find((x) => x.startsWith(a[0]));
+  if (!m) return "% access|trunk";
+  cf(r).mode = m;
+  cf(r).sw = 1;
+});
+cmd("i", "switchport access vlan *", (r, a) => {
+  const v = +a[0];
+  if (!(v > 0 && v < 100)) return "% VLAN\u756A\u53F7\u306F1-99";
+  cf(r).vlan = v;
+  cf(r).sw = 1;
+  r.vl[v] = r.vl[v] || nv(v);
+});
+cmd("i", "switchport trunk allowed vlan **", (r, a) => {
+  const f = cf(r), add = a[0] === "add", s = (add ? a.slice(1) : a).join(""), L = [];
+  f.sw = 1;
+  if (s === "all") {
+    f.allow = null;
+    return;
+  }
+  s.split(",").forEach((x) => {
+    const [p, q] = x.split("-").map(Number);
+    for (let v = p; v <= (q || p); v++) if (v > 0 && v < 100) L.push(v);
+  });
+  f.allow = add && f.allow ? [.../* @__PURE__ */ new Set([...f.allow, ...L])] : L;
+});
+cmd("up", "show vlan brief", (r) => {
+  say(r, "VLAN Name                 Ports");
+  Object.keys(r.vl).sort((a, b) => a - b).forEach((v) => say(r, String(v).padEnd(5) + r.vl[v].padEnd(20) + r.ifs.map((f, i) => f.sw && i < 100 && pm(f) === "access" && pv(f) == v ? IF[i] : "").filter(Boolean).join(", ")));
+});
+cmd("up", "show interfaces trunk", (r) => {
+  say(r, "Port    Mode   Allowed vlans");
+  r.ifs.forEach((f, i) => {
+    if (i < 100 && f.sw && pm(f) === "trunk") say(r, IF[i].padEnd(23) + "trunk  " + (f.allow ? f.allow.join(",") : "1-99"));
+  });
+});
+cmds.forEach((c) => {
+  if (c[0] === "i" && (c[1][0] === "switchport" || c[1][0] === "no" && c[1][1] === "switchport")) {
+    const f = c[2], no = c[1][0] === "no";
+    c[2] = (r, a) => {
+      if (!(r.l3 || r.wa || r.t === "sw")) return "% Invalid input (\u3053\u306E\u6A5F\u5668\u306B\u30B9\u30A4\u30C3\u30C1\u30DD\u30FC\u30C8\u306F\u3042\u308A\u307E\u305B\u3093)";
+      if (no && r.t === "sw") return "% \u30B9\u30A4\u30C3\u30C1\u3067\u306F\u30EB\u30FC\u30C6\u30C3\u30C9\u30DD\u30FC\u30C8\u306B\u3067\u304D\u307E\u305B\u3093 (L3\u30B9\u30A4\u30C3\u30C1\u3092\u4F7F\u3063\u3066\u304F\u3060\u3055\u3044)";
+      return f(r, a);
+    };
+  }
+});
+function run(d, t) {
+  cfgV++;
+  const ms = [d.mode];
+  if ("iorvabdef".includes(d.mode)) ms.push("c");
+  for (const m of ms) for (const ex of [1, 0]) for (const [mm, p, f] of cmds) {
+    if (!mm.includes(m)) continue;
+    const rest = p[p.length - 1] === "**";
+    if (rest ? t.length < p.length - 1 : t.length !== p.length) continue;
+    let y = 1;
+    const a = [];
+    p.forEach((w, i) => {
+      if (w === "**") a.push(...t.slice(i));
+      else if (w === "*") a.push(t[i]);
+      else if (ex ? t[i] !== w : !w.startsWith(t[i].toLowerCase())) y = 0;
+    });
+    if (!y) continue;
+    d.mode = m;
+    const e = f(d, a);
+    if (e) say(d, e);
+    return;
+  }
+  say(d, "% Invalid input detected (? \u3067\u30B3\u30DE\u30F3\u30C9\u4E00\u89A7)");
+}
+function exec(d, line) {
+  say(d, prompt(d) + " " + line);
+  line = line.trim();
+  if (!line) return;
+  const t = line.replace(/\bg\w*\s+(?=\d[\/.]\d)/ig, "g").split(/\s+/);
+  if (t[t.length - 1] === "?") {
+    cmds.filter((c) => c[0].includes(d.mode)).forEach((c) => say(d, "  " + c[1].map((x) => x[0] === "*" ? "<" + (x === "**" ? "args" : "arg") + ">" : x).join(" ")));
+    return;
+  }
+  if (t[0] === "do" && "ciorvabdef".includes(d.mode)) {
+    const m = d.mode;
+    d.mode = "p";
+    run(d, t.slice(1));
+    d.mode = m;
+    return;
+  }
+  run(d, t);
+}
+function pcx(d, v) {
+  say(d, d.name + "> " + v);
+  const t = v.trim().split(/\s+/), c = t[0].toLowerCase(), f = d.ifs[0];
+  const e = c === "ping" ? doPing(d, t[1]) : c === "tracert" || c === "traceroute" ? trace(d, t[1]) : c === "ipconfig" ? say(d, `IP ${f.ip}  Mask ${f.mask}  GW ${d.gw}`) : c ? "ping / tracert / ipconfig \u304C\u4F7F\u3048\u307E\u3059" : "";
+  if (e) say(d, e);
+}
+const sc = (d, s) => {
+  s.split(";").forEach((l) => run(d, l.trim().split(/\s+/)));
+  d.out = [];
+  d.mode = "u";
+};
+function el(n, a, p) {
+  const e = document.createElementNS(NS, n);
+  for (const k in a) e.setAttribute(k, a[k]);
+  (p || cv).appendChild(e);
+  return e;
+}
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v);
+const tb = $("tools");
+[["sel", "\u9078\u629E"], ["del", "\u524A\u9664"], ["pc", "PC"], ["sw", "\u30B9\u30A4\u30C3\u30C1"], ["rt", "\u30EB\u30FC\u30BF\u30FC"], ["l3", "L3\u30B9\u30A4\u30C3\u30C1"], ["wa", "WA(VPN\u30EB\u30FC\u30BF)"], ["link", "\u30B1\u30FC\u30D6\u30EB"], ["reset", "\u30EA\u30BB\u30C3\u30C8"]].forEach(([m, l]) => {
+  const b = document.createElement("button");
+  b.textContent = l;
+  b.dataset.m = m;
+  if (m === "reset") b.classList.add("rst");
+  b.onclick = () => {
+    if (m === "rand") {
+      randNet();
+      return;
+    }
+    if (m === "reset") {
+      if (b.dataset.arm) {
+        clearTimeout(b._t);
+        delete b.dataset.arm;
+        b.classList.remove("arm");
+        b.textContent = "\u30EA\u30BB\u30C3\u30C8";
+        resetAll();
+      } else {
+        b.dataset.arm = 1;
+        b.classList.add("arm");
+        b.textContent = "\u3082\u3046\u4E00\u5EA6\u62BC\u3059\u3068\u5168\u524A\u9664";
+        b._t = setTimeout(() => {
+          delete b.dataset.arm;
+          b.classList.remove("arm");
+          b.textContent = "\u30EA\u30BB\u30C3\u30C8";
+        }, 3e3);
+      }
+      return;
+    }
+    if (["pc", "sw", "rt", "l3", "wa"].includes(m)) {
+      const d = addDev(m, 60 + Math.random() * 680, 40 + Math.random() * 340);
+      sel = d.id;
+      draw();
+      panel();
+      return;
+    }
+    mode = m;
+    lf = null;
+    draw();
+  };
+  tb.appendChild(b);
+});
+{
+  const br = document.createElement("div");
+  br.style.cssText = "flex-basis:100%;height:0";
+  tb.appendChild(br);
+  const lb = document.createElement("span");
+  lb.textContent = "\u30B5\u30F3\u30D7\u30EB";
+  lb.style.cssText = "align-self:center;font-size:12px;color:var(--sub);margin-right:2px";
+  tb.appendChild(lb);
+  [["\u30EB\u30FC\u30BF\u30FC", sampleRouter], ["L3\u30B9\u30A4\u30C3\u30C1", sampleL3], ["IPsec VPN", sampleVpn], ["L2TP VPN", sampleL2tp], ["\u58EB", sampleShi], ["\u30E9\u30F3\u30C0\u30E0", randNet]].forEach(([l, f]) => {
+    const b = document.createElement("button");
+    b.textContent = l;
+    b.dataset.m = "s_" + l;
+    b.onclick = () => {
+      f();
+      sel = sel;
+    };
+    tb.appendChild(b);
+  });
+}
+function routingAdj() {
+  const L = [];
+  devs.forEach((r) => {
+    if (r.t !== "rt") return;
+    try {
+      if (r.rip) adj(r, rc, "rip").forEach((a) => L.push(__spreadProps(__spreadValues({}, a), { k: "RIP" })));
+      if (r.ospf) adj(r, oc, "ospf").forEach((a) => L.push(__spreadProps(__spreadValues({}, a), { k: "OSPF" })));
+    } catch (e) {
+    }
+  });
+  return L;
+}
+function vpnSessions() {
+  const s = [], seen = /* @__PURE__ */ new Set(), add = (D, B2, k, o) => {
+    const key = k + [D.id, B2.id].sort();
+    if (!seen.has(key)) {
+      seen.add(key);
+      s.push({ a: D, b: B2, k, over: o });
+    }
+  };
+  devs.forEach((D) => {
+    if (D.vpn) peersOf(D).forEach((p) => {
+      try {
+        const x = tunnel(D, p, 0);
+        if (x.B) add(D, x.B, "IPsec");
+      } catch (e) {
+      }
+    });
+    D.ifs.forEach((f) => {
+      if (f && f.tun) {
+        try {
+          const x = l2s(D, f);
+          if (x.ok) add(D, x.B, x.ips ? "L2TP/IPsec" : f.enc === "l2tpv2" ? "L2TPv2" : "L2TPv3", !x.ips && !!vpnPeer(D, f.tdst));
+        } catch (e) {
+        }
+      }
+    });
+  });
+  const cov = new Set(s.filter((v) => v.k === "L2TP/IPsec").map((v) => [v.a.id, v.b.id].sort().join()));
+  return s.filter((v) => !(v.k === "IPsec" && cov.has([v.a.id, v.b.id].sort().join())));
+}
+function draw() {
+  cv.innerHTML = "";
+  [...tb.children].forEach((b) => b.classList.toggle("on", b.dataset.m === mode));
+  const sub2 = css("--sub"), txt = css("--text"), pnl = css("--panel"), acc = css("--acc"), ln = css("--line");
+  const adjL = routingAdj(), pillQ = [], used = /* @__PURE__ */ new Set(), RC = { RIP: "#f59e0b", OSPF: "#2563eb" }, glow = (l, A, Bb, ox, oy) => {
+    const ms = adjL.filter((a) => a.r === A && a.i === l.ia && a.o === Bb && a.oi === l.ib || a.r === Bb && a.i === l.ib && a.o === A && a.oi === l.ia);
+    if (!ms.length) return;
+    ms.forEach((a) => used.add(a));
+    const ks = [...new Set(ms.map((a) => a.k))];
+    ks.forEach((k, n) => el("line", { x1: A.x + ox, y1: A.y + oy, x2: Bb.x + ox, y2: Bb.y + oy, stroke: RC[k], "stroke-width": ks.length > 1 ? n ? 5 : 11 : 9, "stroke-linecap": "round", opacity: 0.4, style: "pointer-events:none" }));
+    pillQ.push({ x: (A.x + Bb.x) / 2 + ox, y: (A.y + Bb.y) / 2 + oy, ks });
+  };
+  const grp = {};
+  links.forEach((l) => {
+    const k = Math.min(l.a, l.b) + "-" + Math.max(l.a, l.b);
+    (grp[k] = grp[k] || []).push(l);
+  });
+  links.forEach((l) => {
+    const A = get(l.a), Bb = get(l.b), G = grp[Math.min(l.a, l.b) + "-" + Math.max(l.a, l.b)], off = (G.indexOf(l) - (G.length - 1) / 2) * 22, lo = get(Math.min(l.a, l.b)), hi = get(Math.max(l.a, l.b)), L = Math.hypot(hi.x - lo.x, hi.y - lo.y) || 1, ox = -(hi.y - lo.y) / L * off, oy = (hi.x - lo.x) / L * off, gl = glow(l, A, Bb, ox, oy), x = el("line", { x1: A.x + ox, y1: A.y + oy, x2: Bb.x + ox, y2: Bb.y + oy, stroke: sub2, "stroke-width": 3, style: "cursor:pointer" });
+    x.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      if (mode === "del") {
+        links.splice(links.indexOf(l), 1);
+        draw();
+      }
+    });
+    [[A, Bb, l.ia], [Bb, A, l.ib]].forEach(([p, q, i]) => {
+      if (p.t !== "pc") {
+        const t = el("text", { x: p.x + (q.x - p.x) * 0.28 + ox, y: p.y + (q.y - p.y) * 0.28 - 3 + oy, "font-size": 10, "text-anchor": "middle", fill: sub2 });
+        t.textContent = IF[i].replace(/Giga(bit)?Ethernet/, "Gi");
+      }
+      const f = p.ifs[i];
+      if (f && V(f.ip) && V(f.mask)) {
+        const k = p.t === "pc" ? 0.46 : 0.28, a = el("text", { x: p.x + (q.x - p.x) * k + ox, y: p.y + (q.y - p.y) * k + (p.t === "pc" ? -3 : 8) + oy, "font-size": 9, "text-anchor": "middle", fill: acc, stroke: pnl, "stroke-width": 3, "paint-order": "stroke" });
+        a.textContent = f.ip + "/" + B(f.mask);
+      }
+    });
+  });
+  {
+    const seenP = /* @__PURE__ */ new Set();
+    adjL.filter((a) => !used.has(a)).forEach((a) => {
+      const key = [a.r.id, a.o.id].sort() + a.k;
+      if (seenP.has(key)) return;
+      seenP.add(key);
+      const A = a.r, Bb = a.o, dx = Bb.x - A.x, dy = Bb.y - A.y, L = Math.hypot(dx, dy) || 1, cx = (A.x + Bb.x) / 2 - dy / L * 60, cy = (A.y + Bb.y) / 2 + dx / L * 60;
+      el("path", { d: `M${A.x} ${A.y}Q${cx} ${cy} ${Bb.x} ${Bb.y}`, fill: "none", stroke: RC[a.k], "stroke-width": 5, "stroke-linecap": "round", opacity: 0.5, class: "vf", style: "pointer-events:none" });
+      pillQ.push({ x: (A.x + Bb.x) / 4 + cx / 2, y: (A.y + Bb.y) / 4 + cy / 2, ks: [a.k] });
+    });
+  }
+  pillQ.forEach((p) => {
+    const lb = p.ks.join("+"), w = lb.length * 6.4 + 14;
+    el("rect", { x: p.x - w / 2, y: p.y - 8, width: w, height: 16, rx: 8, fill: RC[p.ks[0]], stroke: "#fff", "stroke-width": 1.5, style: "pointer-events:none" });
+    const tx = el("text", { x: p.x, y: p.y + 4, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#fff", style: "pointer-events:none" });
+    tx.textContent = lb;
+  });
+  const vs = vpnSessions(), vup = /* @__PURE__ */ new Set();
+  vs.forEach((s, n) => {
+    if (s.over) return;
+    const ax = s.a.x, ay = s.a.y, bx = s.b.x, by = s.b.y, dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, o = (s.k === "IPsec" ? -1 : 1) * (s.k === "IPsec" ? 70 : 130), cx = (ax + bx) / 2 - dy / L * o, cy = (ay + by) / 2 + dx / L * o, col = s.k === "IPsec" ? "#1a9b4b" : s.k === "L2TP/IPsec" ? "#0f8b9e" : "#7a4fd1", mx = (ax + bx) / 4 + cx / 2, my = (ay + by) / 4 + cy / 2;
+    el("path", { d: `M${ax} ${ay}Q${cx} ${cy} ${bx} ${by}`, fill: "none", stroke: col, "stroke-width": 4, "stroke-linecap": "round", opacity: 0.85, class: "vf", style: "pointer-events:none" });
+    const lb = s.k + " VPN UP", w = lb.length * 6.2 + 26;
+    el("rect", { x: mx - w / 2, y: my - 10, width: w, height: 20, rx: 10, fill: col, style: "pointer-events:none" });
+    el("rect", { x: mx - w / 2 + 8, y: my - 1, width: 8, height: 6, rx: 1, fill: "#fff", style: "pointer-events:none" });
+    el("path", { d: `M${mx - w / 2 + 10} ${my - 1}v-2a2 2 0 0 1 4 0v2`, stroke: "#fff", fill: "none", "stroke-width": 1.5, style: "pointer-events:none" });
+    const tx = el("text", { x: mx + 6, y: my + 4, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#fff", style: "pointer-events:none" });
+    tx.textContent = lb;
+  });
+  devs.forEach((d) => {
+    const g = el("g", { style: "cursor:pointer;touch-action:none" }), st = d.id === sel || d.id === lf ? acc : ln;
+    if (d.t === "pc") {
+      el("rect", { x: d.x - 21, y: d.y - 19, width: 42, height: 28, rx: 3, fill: pnl, stroke: st, "stroke-width": 2.5 }, g);
+      el("rect", { x: d.x - 16, y: d.y - 14, width: 32, height: 18, fill: "#4da3ff", opacity: 0.75 }, g);
+      el("path", { d: `M${d.x - 5} ${d.y + 9}v6h10v-6M${d.x - 13} ${d.y + 15}h26`, stroke: st, fill: "none", "stroke-width": 2.5, "stroke-linecap": "round" }, g);
+    }
+    if (d.t === "sw") {
+      el("rect", { x: d.x - 30, y: d.y - 16, width: 60, height: 32, rx: 5, fill: "#2e9e5b", stroke: st, "stroke-width": 2.5 }, g);
+      el("path", { d: `M${d.x - 20} ${d.y - 6}h38m-6-5l6 5-6 5M${d.x + 20} ${d.y + 7}h-38m6-5l-6 5 6 5`, stroke: "#fff", fill: "none", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+    }
+    if (d.l3) {
+      el("rect", { x: d.x - 32, y: d.y - 20, width: 64, height: 40, rx: 6, fill: "#7a4fd1", stroke: st, "stroke-width": 2.5 }, g);
+      const tx = el("text", { x: d.x, y: d.y - 6, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "#fff" }, g);
+      tx.textContent = "L3";
+      el("path", { d: `M${d.x - 21} ${d.y + 4}h40m-6-5l6 5-6 5M${d.x + 21} ${d.y + 14}h-40m6-5l-6 5 6 5`, stroke: "#fff", fill: "none", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+    }
+    if (d.wa) {
+      el("rect", { x: d.x - 30, y: d.y - 20, width: 60, height: 40, rx: 8, fill: "#e8832a", stroke: st, "stroke-width": 2.5 }, g);
+      const tx = el("text", { x: d.x, y: d.y - 5, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "#fff" }, g);
+      tx.textContent = "WA";
+      el("rect", { x: d.x - 7, y: d.y + 3, width: 14, height: 11, rx: 2, fill: "#fff" }, g);
+      el("path", { d: `M${d.x - 4} ${d.y + 3}v-3a4 4 0 0 1 8 0v3`, stroke: "#fff", fill: "none", "stroke-width": 2 }, g);
+      if (d.led && (d.led.l2tp || d.led.ipsec)) {
+        const on = vs.some((s) => (s.a === d || s.b === d) && (s.k === "IPsec" ? d.led.ipsec : s.k === "L2TP/IPsec" ? d.led.l2tp || d.led.ipsec : d.led.l2tp));
+        el("circle", { cx: d.x + 22, cy: d.y - 12, r: 4, fill: on ? "#2eea6b" : "#6b7785", stroke: "#fff", "stroke-width": 1.5, class: on ? "led" : "" }, g);
+      }
+    }
+    if (d.t === "rt" && !d.l3 && !d.wa) {
+      el("circle", { cx: d.x, cy: d.y, r: 25, fill: "#1f78d1", stroke: st, "stroke-width": 2.5 }, g);
+      el("path", { d: `M${d.x - 16} ${d.y}h32m-7-5l7 5-7 5M${d.x - 16} ${d.y}m7-5l-7 5 7 5M${d.x} ${d.y - 16}v32m-5-7l5 7 5-7M${d.x} ${d.y - 16}m-5 7l5-7 5 7`, stroke: "#fff", fill: "none", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+    }
+    const t = el("text", { x: d.x, y: d.y + 40, "text-anchor": "middle", fill: txt, "font-size": 12 }, g);
+    t.textContent = d.name;
+    g.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      down(d, e);
+    });
+  });
+}
+function pt(e) {
+  const p = cv.createSVGPoint();
+  p.x = e.clientX;
+  p.y = e.clientY;
+  const q = p.matrixTransform(cv.getScreenCTM().inverse());
+  return [q.x, q.y];
+}
+function down(d, e) {
+  if (mode === "del") {
+    devs = devs.filter((x2) => x2 !== d);
+    links = links.filter((l) => l.a !== d.id && l.b !== d.id);
+    if (sel === d.id) sel = null;
+    draw();
+    panel();
+    return;
+  }
+  if (mode === "link") {
+    if (lf == null) lf = d.id;
+    else {
+      if (lf !== d.id && !mkLink(lf, d.id)) $("msg").textContent = "\u30DD\u30FC\u30C8\u304C\u8DB3\u308A\u307E\u305B\u3093(\u30EB\u30FC\u30BF\u30FC4\u30FBL3\u30B9\u30A4\u30C3\u30C18\u30FBPC1)";
+      lf = null;
+    }
+    draw();
+    return;
+  }
+  sel = d.id;
+  const [x, y] = pt(e);
+  drag = { d, ox: x - d.x, oy: y - d.y };
+  draw();
+  panel();
+}
+cv.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  drag.mv = 1;
+  const [x, y] = pt(e);
+  drag.d.x = x - drag.ox;
+  drag.d.y = y - drag.oy;
+  draw();
+});
+addEventListener("pointerup", () => {
+  if (drag && !drag.mv && innerWidth <= 900) $("pn").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  drag = null;
+});
+addEventListener("pointercancel", () => drag = null);
+function panel() {
+  const d = get(sel), p = $("pn");
+  if (!d) {
+    p.textContent = "\u6A5F\u5668\u3092\u30AF\u30EA\u30C3\u30AF\u3057\u3066\u9078\u629E";
+    return;
+  }
+  let h = `<b>${d.name}</b>`;
+  if (d.t === "pc") h += `<label>IP\u30A2\u30C9\u30EC\u30B9</label><input data-k="ip" value="${d.ifs[0].ip}"><label>\u30B5\u30D6\u30CD\u30C3\u30C8\u30DE\u30B9\u30AF</label><input data-k="mask" value="${d.ifs[0].mask}"><label>\u30C7\u30D5\u30A9\u30EB\u30C8\u30B2\u30FC\u30C8\u30A6\u30A7\u30A4</label><input data-k="gw" value="${d.gw}">`;
+  h += `<div class="con" id="con"></div><div class="pl"><span id="pr"></span><input id="ci" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"></div><div class="qk" id="qk"></div><div class="hint">${d.t !== "pc" ? "Tab\u3067\u88DC\u5B8C / ? \u3067\u30B3\u30DE\u30F3\u30C9\u4E00\u89A7 / \u2191\u3067\u5C65\u6B74 / \u4F8B: show ip route" : "ping x.x.x.x / tracert / ipconfig"}</div>`;
+  p.innerHTML = h;
+  p.querySelectorAll("[data-k]").forEach((i) => i.oninput = () => {
+    const k = i.dataset.k;
+    if (k === "gw") d.gw = i.value.trim();
+    else d.ifs[0][k] = i.value.trim();
+    draw();
+  });
+  const ci = $("ci");
+  ci.onkeydown = (e) => {
+    if (e.key === "Enter") {
+      const v = ci.value;
+      ci.value = "";
+      (d.hist = d.hist || []).push(v);
+      d.hi = d.hist.length;
+      d.t === "pc" ? pcx(d, v) : exec(d, v);
+      draw();
+      out(d);
+    } else if (e.key === "Tab") {
+      e.preventDefault();
+      tab(d, ci);
+    } else if (e.key === "ArrowUp" && d.hist) {
+      d.hi = Math.max(0, d.hi - 1);
+      ci.value = d.hist[d.hi] || "";
+      e.preventDefault();
+    }
+  };
+  const key = (k) => ci.dispatchEvent(new KeyboardEvent("keydown", { key: k, cancelable: true })), go = (v) => {
+    ci.value = v;
+    key("Enter");
+  };
+  [["Tab", () => key("Tab")], ["\u2191", () => key("ArrowUp")], ["?", () => go(ci.value.trimEnd() + " ?")], ...d.t !== "pc" ? ["show ip route", "show run"].map((c) => [c, () => go(c)]) : []].forEach(([l, f]) => {
+    const b = document.createElement("button");
+    b.textContent = l;
+    b.onpointerdown = (e) => e.preventDefault();
+    b.onclick = f;
+    $("qk").appendChild(b);
+  });
+  out(d);
+}
+function tab(d, ci) {
+  const v = ci.value, t = v.split(/\s+/), part = t.pop().toLowerCase(), done = t.filter(Boolean);
+  let cs;
+  const nums = (a, b) => Array.from({ length: b - a + 1 }, (_, k) => String(a + k)), ips = (own) => devs.filter((x) => own ? x === d : x !== d).flatMap((x) => x.ifs.filter((f) => f && ok(f)).map((f) => f.ip)), srcs = () => [...d.ifs.map((f, i) => f && !f.hw && !f.tun && !(f.svi >= 900) ? String(IF[i]).replace(/\s/g, "") : null).filter(Boolean), ...ips(1)], vls = () => Object.keys(d.vl || {}), brs = () => Object.keys(d.br || {}), tuns = () => {
+    const e = [];
+    d.ifs.forEach((f, i) => {
+      if (f && f.tun) e.push(String(i - 50));
+    });
+    let n = 0;
+    while (e.includes(String(n))) n++;
+    return n < 10 ? [...e, String(n)] : e;
+  };
+  const H = {
+    "bridge": () => nums(1, 9),
+    "bridge ieee": () => nums(1, 9),
+    "interface vlan": vls,
+    "no interface vlan": vls,
+    "vlan": vls,
+    "no vlan": vls,
+    "switchport access vlan": vls,
+    "switchport mode": () => ["access", "trunk"],
+    "switchport trunk allowed vlan": () => ["add", "all", "remove", ...vls()],
+    "tunnel source": srcs,
+    "l2tp source": srcs,
+    "tunnel destination": () => ips(0),
+    "l2tp destination": () => ips(0),
+    "l2tp peer": () => ips(0),
+    "ike proposal": () => Object.keys(d.ikeProp || {}),
+    "ike policy": () => Object.keys(d.ikePol || {}),
+    "ipsec proposal": () => Object.keys(d.ipsProp || {}),
+    "ipsec policy": () => Object.keys(d.ipsPol || {}),
+    "ipsec profile": () => Object.keys(d.ipsProf || {}),
+    "ipsec map": () => Object.keys(d.ipsProf || {}),
+    "proposal": () => Object.keys((d.mode === "e" ? d.ipsProp : d.ikeProp) || {}),
+    "mode": () => d.mode === "b" ? ["aggressive", "main"] : ["tunnel"],
+    "encryption-algorithm": () => ENC,
+    "authentication-algorithm": () => HM,
+    "protocol esp enc-algo": () => ENC,
+    "protocol esp enc-algo * auth-algo": () => HM,
+    "ip tcp adjust-mss": () => ["auto"],
+    "ip address": () => ["unnumbered"],
+    "peer": () => ips(0),
+    "local-id address": () => ips(1),
+    "remote-id address": () => ips(0),
+    "l2tp encapsulation": () => ["l2tpv3", "l2tpv2"],
+    "encapsulation": () => ["l2tpv3", "l2tpv2"],
+    "ping": () => ips(0),
+    "traceroute": () => ips(0),
+    "ip access-group": () => Object.keys(d.acls || {}),
+    "no ip access-group": () => Object.keys(d.acls || {}),
+    "ip access-group *": () => ["in", "out"],
+    "no ip access-group *": () => ["in", "out"],
+    "router ospf": () => ["1"],
+    "no router ospf": () => ["1"],
+    "version": () => ["1", "2"],
+    "redistribute": () => ["static", "connected", "rip", "ospf"],
+    "no redistribute": () => ["static", "connected", "rip", "ospf"],
+    "default-information originate": () => ["always"],
+    "ip ospf cost": () => ["1", "10", "100"]
+  };
+  if (d.t === "pc") cs = ["ping", "tracert", "ipconfig"].filter((x) => x.startsWith(part));
+  else {
+    const ms = [d.mode];
+    if ("iorv".includes(d.mode)) ms.push("c");
+    const set = /* @__PURE__ */ new Set(), keys = /* @__PURE__ */ new Set(), add = (x) => {
+      x = String(x);
+      if (x.toLowerCase().startsWith(part)) set.add(x);
+    };
+    cmds.forEach(([mm, p]) => {
+      if (!ms.some((m) => mm.includes(m)) || done.length >= p.length) return;
+      const w = p[done.length];
+      if (!done.every((x, i) => p[i] === "*" || p[i] === "**" || p[i].startsWith(x.toLowerCase()))) return;
+      if (w[0] !== "*") add(w);
+      else keys.add(p.slice(0, done.length).map((x) => x[0] === "*" ? "*" : x).join(" "));
+    });
+    keys.forEach((k) => H[k] && H[k]().forEach(add));
+    const w0 = (done[0] || "").toLowerCase(), w1 = (done[1] || "").toLowerCase(), isIf = w0.length >= 3 && ("interface".startsWith(w0) || w0 === "passive-interface");
+    if (isIf && done.length === 1) (d.wa ? ["GigaEthernet", "Loopback", "BVI", "L2TP"] : ["GigabitEthernet", "Loopback", "BVI"]).forEach(add);
+    if (isIf && done.length === 2) {
+      if (/^g/.test(w1)) (d.wa ? ["0.0", "1.0"] : [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => d.ifs[i]).map((i) => "0/" + i)).forEach(add);
+      else if (/^lo/.test(w1)) (d.wa ? ["0.0"] : nums(0, 9)).forEach(add);
+      else if (/^b/.test(w1)) brs().forEach(add);
+      else if (/^l/.test(w1) && d.wa) tuns().forEach(add);
+    }
+    if (/^(tun|l2)/.test(w0) && /^s/.test(w1) && done.length === 3 && /^lo/.test((done[2] || "").toLowerCase())) (d.wa ? ["0.0"] : nums(0, 9)).forEach(add);
+    if (/^(tun|l2)/.test(w0) && /^s/.test(w1) && done.length === 3 && /^g/.test((done[2] || "").toLowerCase())) (d.wa ? ["0.0", "1.0"] : []).forEach(add);
+    if (w0 === "redistribute" || w0 === "no" && w1 === "redistribute" || /^red/.test(w0) || /^no$/.test(w0) && /^red/.test(w1)) {
+      const k = /^red/.test(w0) ? 1 : 2;
+      if (done.length >= k + 1) {
+        ["metric", "metric-type", "subnets"].forEach(add);
+        if (/^o/.test((done[k] || "").toLowerCase()) && done.length === k + 1) add("1");
+      }
+    }
+    cs = [...set];
+  }
+  if (!cs.length) return;
+  let c = cs[0];
+  if (cs.length > 1) {
+    while (!cs.every((x) => x.toLowerCase().startsWith(c.toLowerCase()))) c = c.slice(0, -1);
+    if (c.length <= part.length) {
+      say(d, prompt(d) + " " + v);
+      say(d, cs.join("  "));
+      out(d);
+      return;
+    }
+  }
+  ci.value = [...done, c].join(" ") + (cs.length === 1 ? " " : "");
+}
+function out(d) {
+  const c = $("con");
+  if (!c) return;
+  c.textContent = d.out.join("\n");
+  c.scrollTop = 1e9;
+  $("pr").textContent = d.t === "pc" ? d.name + ">" : prompt(d);
+}
+function sampleRouter(q) {
+  devs = [];
+  links = [];
+  nid = 1;
+  mode = "sel";
+  lf = null;
+  const P = (x, y, ip, gw) => {
+    const d = addDev("pc", x, y);
+    d.ifs[0].ip = ip;
+    d.gw = gw;
+    return d;
+  }, p1 = P(80, 205, "192.168.1.10", "192.168.1.1"), r1 = addDev("rt", 280, 205), r2 = addDev("rt", 520, 205), p2 = P(720, 205, "192.168.2.10", "192.168.2.1");
+  [[p1, r1], [r1, r2], [r2, p2]].forEach(([a, b]) => mkLink(a.id, b.id));
+  const ospf = "router ospf 1;network 192.168.0.0 0.0.255.255 area 0;end";
+  sc(r1, "en;conf t;int g0/0;ip address 192.168.1.1 255.255.255.0;no shut;int g0/1;ip address 192.168.12.1 255.255.255.252;no shut;" + ospf);
+  sc(r2, "en;conf t;int g0/0;ip address 192.168.12.2 255.255.255.252;no shut;int g0/1;ip address 192.168.2.1 255.255.255.0;no shut;" + ospf);
+  sel = r1.id;
+  if (!q) {
+    draw();
+    panel();
+    $("msg").textContent = "\u30EB\u30FC\u30BF\u30FC\u30B5\u30F3\u30D7\u30EB: PC1\u304B\u3089 192.168.2.10 \u306BPing\u3002R1\u3067 show ip route / show ip ospf neighbor\u3002";
+  }
+}
+sampleRouter(1);
+function resetAll() {
+  devs = [];
+  links = [];
+  nid = 1;
+  sel = null;
+  lf = null;
+  mode = "sel";
+  draw();
+  panel();
+  $("msg").textContent = "\u5168\u524A\u9664\u3057\u307E\u3057\u305F\u3002";
+}
+function randNet() {
+  devs = [];
+  links = [];
+  nid = 1;
+  sel = null;
+  lf = null;
+  mode = "sel";
+  const R = Math.random, pick = (a) => a[Math.floor(R() * a.length)], n = 3 + Math.floor(R() * 3), nodes = [], X = (i) => 100 + i * (600 / (n - 1)), Y = (i) => i % 2 ? 245 : 185, S2 = (i) => i % 2 ? 1 : -1;
+  const pc = (x, y, lan, j) => {
+    const p = addDev("pc", x, y);
+    p.ifs[0].ip = `${lan}.${10 + j}`;
+    p.gw = `${lan}.1`;
+    return p;
+  };
+  for (let i = 0; i < n; i++) {
+    const k = R() < 0.4 ? "l3" : "rt", d = addDev(k, X(i), Y(i)), lan = `192.168.${10 + i}`, nd = { d, k, i, lan, nb: [], deg: 0, cfg: k === "l3" ? `int vlan 1;ip address ${lan}.1 255.255.255.0;no shut;exit;` : `int g0/0;ip address ${lan}.1 255.255.255.0;no shut;` };
+    nodes.push(nd);
+    if (R() < 0.7) {
+      const s = addDev("sw", X(i), Y(i) + S2(i) * 85);
+      mkLink(d.id, s.id);
+      [1, -1].forEach((sg, j) => {
+        const q = pc(s.x + sg * 65, s.y + S2(i) * 60, lan, j);
+        mkLink(q.id, s.id);
+      });
+    } else {
+      const q = pc(X(i), Y(i) + S2(i) * 95, lan, 0);
+      mkLink(d.id, q.id);
+    }
+  }
+  const ed = [], add = (a, b) => {
+    ed.push([a, b]);
+    nodes[a].deg++;
+    nodes[b].deg++;
+  };
+  for (let i = 1; i < n; i++) add(i - 1, i);
+  const c2 = [];
+  for (let a = 0; a + 2 < n; a++) if (nodes[a].deg < 3 && nodes[a + 2].deg < 3) c2.push(a);
+  const mid = /* @__PURE__ */ new Set();
+  if (c2.length && R() < 0.6) {
+    const a = pick(c2);
+    add(a, a + 2);
+    mid.add(a + 1);
+  }
+  let ek = 0;
+  const wire = (A, B2) => {
+    mkLink(A.d.id, B2.d.id);
+    const l = links[links.length - 1], sn = `192.168.${100 + ek}`, ipA = `${sn}.1`, ipB = `${sn}.2`;
+    ek++;
+    const pf = (N, ix, ip) => N.k === "wa" ? `int GigaEthernet0.0;ip address ${ip}/30;no shut;` : `int g0/${ix};${N.k === "l3" ? "no switchport;" : ""}ip address ${ip} 255.255.255.252;no shut;`;
+    A.myIp = ipA;
+    B2.myIp = ipB;
+    B2.sub = `${sn}.0`;
+    A.subs = (A.subs || []).concat(`${sn}.0`);
+    B2.subs = (B2.subs || []).concat(`${sn}.0`);
+    A.cfg += pf(A, l.ia, ipA);
+    B2.cfg += pf(B2, l.ib, ipB);
+    A.nb.push({ to: B2, ip: ipB });
+    B2.nb.push({ to: A, ip: ipA });
+  };
+  ed.forEach(([a, b]) => wire(nodes[a], nodes[b]));
+  const was = [], cand = nodes.filter((x) => (x.k === "l3" || x.deg < 3) && !mid.has(x.i));
+  let vt = null;
+  if (cand.length >= 2 && R() < 0.7) {
+    vt = R() < 0.5 ? "ipsec" : "l2tp";
+    [...cand].sort(() => R() - 0.5).slice(0, 2).forEach((c, w) => {
+      const sd = -S2(c.i), lan = `192.168.${10 + n}`, d = addDev("wa", X(c.i), Y(c.i) + sd * 95), N = { d, k: "wa", i: n + w, lan, nb: [], at: c, cfg: "bridge ieee enable;bridge irb enable;int GigaEthernet1.0;bridge ieee 1;no shut;exit;" };
+      [1, -1].forEach((sg, j) => {
+        const q = pc(d.x + sg * 65, d.y + sd * 60, lan, w * 2 + j);
+        q.gw = "";
+        mkLink(q.id, d.id);
+      });
+      wire(c, N);
+      was.push(N);
+    });
+  }
+  const all = [...nodes, ...was], proto = pick(["static", "ospf", "rip"]);
+  const hops = (X2) => {
+    const m = /* @__PURE__ */ new Map([[X2, null]]), q = [];
+    X2.nb.forEach((e) => {
+      if (!m.has(e.to)) {
+        m.set(e.to, e.ip);
+        q.push(e.to);
+      }
+    });
+    while (q.length) {
+      const u = q.shift();
+      u.nb.forEach((e) => {
+        if (!m.has(e.to)) {
+          m.set(e.to, m.get(u));
+          q.push(e.to);
+        }
+      });
+    }
+    return m;
+  };
+  all.forEach((N) => {
+    let r = "";
+    if (N.k === "wa") {
+      r = `ip route default ${N.nb[0].ip};`;
+      const o = was.find((x) => x !== N);
+      const lb = (x) => `172.16.24.${x.i - n + 1}`;
+      r += vt === "ipsec" ? `int loopback0.0;ip address ${lb(N)}/32;exit;` + ipsecCfg(N.myIp, o.myIp, lb(N), lb(o)) + `int l2tp0;l2tp source loopback0.0;l2tp peer ${lb(o)};l2tp encapsulation l2tpv3;bridge ieee 1;exit;led vpn l2tp;` : `int l2tp0;l2tp source GigaEthernet0.0;l2tp peer ${o.myIp};l2tp encapsulation l2tpv3;bridge ieee 1;exit;led vpn l2tp;`;
+    } else if (proto === "static") {
+      const m = hops(N);
+      nodes.forEach((Y2) => {
+        if (Y2 !== N) r += `ip route ${Y2.lan}.0 255.255.255.0 ${m.get(Y2)};`;
+      });
+      was.forEach((W) => {
+        if (W.at !== N) r += `ip route ${W.sub} 255.255.255.252 ${m.get(W.at)};`;
+      });
+    } else if (proto === "ospf") r = "router ospf 1;network 192.168.0.0 0.0.255.255 area 0;";
+    else r = `router rip;version 2;no auto-summary;network ${N.lan}.0;` + (N.subs || []).map((s) => `network ${s};`).join("");
+    sc(N.d, "en;conf t;" + N.cfg + r + "end");
+  });
+  const cnt = (k) => all.filter((x) => x.k === k).length, tg = `${nodes[n - 1].lan}.10`;
+  sel = nodes[0].d.id;
+  draw();
+  panel();
+  $("msg").textContent = `\u30E9\u30F3\u30C0\u30E0\u751F\u6210: \u30EB\u30FC\u30BF\u30FC${cnt("rt")}\u53F0 / L3\u30B9\u30A4\u30C3\u30C1${cnt("l3")}\u53F0 / WA${cnt("wa")}\u53F0 (${proto === "static" ? "\u30B9\u30BF\u30C6\u30A3\u30C3\u30AF" : proto.toUpperCase()})\u3002PC1 \u304B\u3089 ${tg} \u306B Ping \u3057\u3066\u307F\u307E\u3057\u3087\u3046\u3002` + (vt ? ` VPN(${vt === "ipsec" ? "L2TPv3 over IPsec" : "L2TPv3+bridge ieee"}): WA\u306EPC\u304B\u3089 ${was[0].lan}.12 \u306BPing\u3001WA\u3067 ${vt === "ipsec" ? "show vpn / show l2tp" : "show l2tp"}\u3002` : "");
+}
+function sampleL3() {
+  devs = [];
+  links = [];
+  nid = 1;
+  mode = "sel";
+  lf = null;
+  const P = (x, y, ip, gw) => {
+    const d = addDev("pc", x, y);
+    d.ifs[0].ip = ip;
+    d.gw = gw;
+    return d;
+  }, p1 = P(60, 80, "192.168.10.10", "192.168.10.1"), p2 = P(60, 205, "192.168.10.11", "192.168.10.1"), p3 = P(60, 330, "192.168.20.10", "192.168.20.1"), a = addDev("l3", 260, 205), b = addDev("l3", 540, 205), p4 = P(740, 125, "192.168.30.10", "192.168.30.1"), p5 = P(740, 285, "192.168.40.10", "192.168.40.1");
+  [[p1, a], [p2, a], [p3, a], [p4, b], [p5, b], [a, b]].forEach(([x, y]) => mkLink(x.id, y.id));
+  const ospf = "router ospf 1;network 192.168.0.0 0.0.255.255 area 0;end";
+  sc(a, "en;conf t;int g0/0;switchport access vlan 10;int g0/1;switchport access vlan 10;int g0/2;switchport access vlan 20;int g0/3;no switchport;ip address 192.168.100.1 255.255.255.252;no shut;int vlan 10;ip address 192.168.10.1 255.255.255.0;no shut;int vlan 20;ip address 192.168.20.1 255.255.255.0;no shut;" + ospf);
+  sc(b, "en;conf t;int g0/0;switchport access vlan 30;int g0/1;switchport access vlan 40;int g0/2;no switchport;ip address 192.168.100.2 255.255.255.252;no shut;int vlan 30;ip address 192.168.30.1 255.255.255.0;no shut;int vlan 40;ip address 192.168.40.1 255.255.255.0;no shut;" + ospf);
+  sel = a.id;
+  draw();
+  panel();
+  $("msg").textContent = "L3\u30B9\u30A4\u30C3\u30C1\u30B5\u30F3\u30D7\u30EB: \u5404L3SW\u3067VLAN\u3054\u3068\u306BSVI\u3092\u4F5C\u308AVLAN\u9593\u30EB\u30FC\u30C6\u30A3\u30F3\u30B0\u3001L3SW\u9593\u306F no switchport \u306E\u30EB\u30FC\u30C6\u30C3\u30C9\u30DD\u30FC\u30C8(192.168.100.0/30)+OSPF\u3002PC1(VLAN10)\u304B\u3089 PC3(192.168.20.10)\u30FBPC4(192.168.30.10)\u306BPing\u3001show ip route / show vlan brief\u3002";
+}
+function sampleShi() {
+  devs = [];
+  links = [];
+  nid = 1;
+  mode = "sel";
+  lf = null;
+  const P = (x, y, ip) => {
+    const d = addDev("pc", x, y);
+    d.ifs[0].ip = ip;
+    d.gw = "";
+    return d;
+  }, p1 = P(170, 80, "192.168.10.10"), p2 = P(630, 80, "192.168.10.11"), w1 = addDev("wa", 170, 200), w2 = addDev("wa", 630, 200), r1 = addDev("rt", 170, 335), r2 = addDev("rt", 400, 335), r3 = addDev("rt", 630, 335);
+  [[p1, w1], [w1, r1], [r1, r2], [r2, r3], [r3, w2], [w2, p2]].forEach(([a, b]) => mkLink(a.id, b.id));
+  const br = "bridge ieee enable;bridge irb enable;int GigaEthernet1.0;bridge ieee 1;no shut;exit;", wa = (ip, gw, peer) => `en;conf t;int GigaEthernet0.0;ip address ${ip}/30;no shut;ip route default ${gw};${br}int l2tp0;l2tp source GigaEthernet0.0;l2tp peer ${peer};l2tp encapsulation l2tpv3;bridge ieee 1;exit;led vpn l2tp;end`, ifc = (i, ip) => `int g0/${i};ip address ${ip} 255.255.255.252;no shut;`;
+  sc(w1, wa("192.168.101.2", "192.168.101.1", "192.168.104.2"));
+  sc(w2, wa("192.168.104.2", "192.168.104.1", "192.168.101.2"));
+  sc(r1, "en;conf t;" + ifc(0, "192.168.101.1") + ifc(1, "192.168.102.1") + "router rip;version 2;redistribute connected;network 192.168.102.0;no auto-summary;end");
+  sc(r2, "en;conf t;" + ifc(0, "192.168.102.2") + ifc(1, "192.168.103.1") + "router rip;version 2;network 192.168.102.0;redistribute ospf;no auto-summary;exit;router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute rip subnets;end");
+  sc(r3, "en;conf t;" + ifc(0, "192.168.103.2") + ifc(1, "192.168.104.1") + "router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute connected subnets;end");
+  sel = w1.id;
+  draw();
+  panel();
+  $("msg").textContent = "\u58EB\u30B5\u30F3\u30D7\u30EB: PC1 \u2500 WA1 \u2500 R1 \u2500(RIP)\u2500 R2 \u2500(OSPF)\u2500 R3 \u2500 WA2 \u2500 PC2\u3002R2\u3067RIP\u3068OSPF\u3092\u76F8\u4E92\u518D\u914D\u9001\u3057\u3001WA1\u21D4WA2\u306FL2TPv3(bridge ieee)\u3067PC1/PC2\u3092\u540C\u3058192.168.10.0/24\u306B\u5EF6\u4F38\u3002PC1\u304B\u3089 192.168.10.11 \u306BPing\u3001WA1\u3067 show l2tp / R2\u3067 show ip route\u3002";
+}
+function sampleL2tp() {
+  devs = [];
+  links = [];
+  nid = 1;
+  mode = "sel";
+  const P = (x, y, ip) => {
+    const d = addDev("pc", x, y);
+    d.ifs[0].ip = ip;
+    d.gw = "";
+    return d;
+  }, p1 = P(60, 200, "192.168.10.10"), p2 = P(740, 200, "192.168.10.11"), a = addDev("wa", 210, 200), b = addDev("wa", 590, 200), n = addDev("rt", 400, 200);
+  a.name = "WA1";
+  b.name = "WA2";
+  n.name = "Internet";
+  [[p1, a], [p2, b], [a, n], [n, b]].forEach(([x, y]) => mkLink(x.id, y.id));
+  const ia = (i, ip) => `int g0/${i};ip address ${ip} 255.255.255.252;no shut;`, wan = (ip) => `int GigaEthernet0.0;ip address ${ip}/30;no shut;`, br = "bridge ieee enable;bridge irb enable;int GigaEthernet1.0;bridge ieee 1;no shut;exit;", l2 = (pw) => `int l2tp0;l2tp source GigaEthernet0.0;l2tp peer ${pw};l2tp encapsulation l2tpv3;bridge ieee 1;exit;led vpn l2tp;`;
+  sc(a, "en;conf t;" + wan("192.168.101.2") + "ip route default 192.168.101.1;" + br + l2("192.168.102.2") + "end");
+  sc(b, "en;conf t;" + wan("192.168.102.2") + "ip route default 192.168.102.1;" + br + l2("192.168.101.2") + "end");
+  sc(n, "en;conf t;" + ia(0, "192.168.101.1") + ia(1, "192.168.102.1") + "end");
+  sel = a.id;
+  draw();
+  panel();
+  $("msg").textContent = "L2TPv3\u30B5\u30F3\u30D7\u30EB: PC1\u3068PC2\u306F\u540C\u3058192.168.10.0/24\u3002bridge ieee + L2TPv3(source/peer\u306FWAN: 192.168.101.2 \u21D4 192.168.102.2)\u3067LAN\u304C\u5EF6\u4F38\u3055\u308C\u307E\u3059\u3002PC1\u304B\u3089 192.168.10.11 \u306BPing\u3002WA1\u3067 show l2tp / show bridge\u3002";
+}
+function ipsecCfg(wan, peerWan, lo, peerLo, psk) {
+  return `ike proposal WEB_IKE_Proposal_IPsec0;encryption-algorithm aes256-cbc;authentication-algorithm hmac-sha2-256;lifetime 300;exit;ike policy WEB_IKE_Policy_IPsec0;mode aggressive;local-id address ${wan};remote-id address ${peerWan};proposal WEB_IKE_Proposal_IPsec0;pre-shared-key plain ${psk || "3sig"};exit;ipsec proposal WEB_IPsec_Proposal_IPsec0;protocol esp enc-algo aes256-cbc auth-algo hmac-sha2-256;lifetime 300;exit;ipsec policy WEB_IPsec_Policy_IPsec0;proposal WEB_IPsec_Proposal_IPsec0;local-id ${lo}/32;remote-id ${peerLo}/32;no rekey enable;exit;ipsec profile WEB_IPsec_Profile_IPsec0;mode tunnel;ipsec policy WEB_IPsec_Policy_IPsec0;ike policy WEB_IKE_Policy_IPsec0;peer ${peerWan};exit;interface IPsec0;ip address unnumbered;ip tcp adjust-mss auto;ipsec map WEB_IPsec_Profile_IPsec0;no shutdown;exit;`;
+}
+function sampleVpn() {
+  devs = [];
+  links = [];
+  nid = 1;
+  mode = "sel";
+  const P = (x, y, ip) => {
+    const d = addDev("pc", x, y);
+    d.ifs[0].ip = ip;
+    d.gw = "";
+    return d;
+  }, p1 = P(60, 200, "192.168.10.10"), p2 = P(740, 200, "192.168.10.11"), a = addDev("wa", 210, 200), b = addDev("wa", 590, 200), n = addDev("rt", 400, 200);
+  a.name = "WA1";
+  b.name = "WA2";
+  n.name = "Internet";
+  [[p1, a], [p2, b], [a, n], [n, b]].forEach(([x, y]) => mkLink(x.id, y.id));
+  const ia = (i, ip) => `int g0/${i};ip address ${ip} 255.255.255.252;no shut;`, wan = (ip) => `int GigaEthernet0.0;ip address ${ip}/30;no shut;`, br = "bridge ieee enable;bridge irb enable;int GigaEthernet1.0;bridge ieee 1;no shut;exit;", l2 = (lo, pl) => `int loopback0.0;ip address ${lo}/32;exit;int l2tp0;l2tp source loopback0.0;l2tp peer ${pl};l2tp encapsulation l2tpv3;bridge ieee 1;exit;led vpn l2tp;`;
+  sc(a, "en;conf t;" + wan("192.168.101.2") + "ip route default 192.168.101.1;" + br + ipsecCfg("192.168.101.2", "192.168.102.2", "172.16.24.1", "172.16.24.2") + l2("172.16.24.1", "172.16.24.2") + "end");
+  sc(b, "en;conf t;" + wan("192.168.102.2") + "ip route default 192.168.102.1;" + br + ipsecCfg("192.168.102.2", "192.168.101.2", "172.16.24.2", "172.16.24.1") + l2("172.16.24.2", "172.16.24.1") + "end");
+  sc(n, "en;conf t;" + ia(0, "192.168.101.1") + ia(1, "192.168.102.1") + "end");
+  sel = a.id;
+  draw();
+  panel();
+  $("msg").textContent = "IPsec\u30B5\u30F3\u30D7\u30EB (L2TP over IPsec): IKE/IPsec\u306E\u5BFE\u5411\u306FWAN(192.168.101.2 \u21D4 192.168.102.2)\u3001IPsec\u3067\u5B88\u308B\u901A\u4FE1\u3068L2TP\u306Esource/peer\u306F\u30EB\u30FC\u30D7\u30D0\u30C3\u30AF(172.16.24.1 \u21D4 172.16.24.2)\u3002PC1\u304B\u3089 192.168.10.11 \u306BPing\u3001WA\u3067 show vpn / show l2tp / show run\u3002";
+}
+draw();
+panel();
+
+</script></body></html>
