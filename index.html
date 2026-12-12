@@ -1492,7 +1492,7 @@ const toolHeading=document.createElement("span");toolHeading.textContent="機器
   lb.textContent = "\u30B5\u30F3\u30D7\u30EB";
   lb.style.cssText = "display:block;flex-basis:100%;width:100%;font-size:12px;color:var(--sub);line-height:1.4;margin:2px 0 0;";
   tb.appendChild(lb);
-  [["\u30EB\u30FC\u30BF\u30FC", sampleRouter], ["L3\u30B9\u30A4\u30C3\u30C1", sampleL3], ["IPsec VPN", sampleVpn], ["L2TP VPN", sampleL2tp], ["\u58EB", sampleShi], ["曹", sampleSou], ["再配送ランダム", sampleRedisRandom], ["\u30E9\u30F3\u30C0\u30E0", randNet]].forEach(([l, f]) => {
+  [["\u30EB\u30FC\u30BF\u30FC", sampleRouter], ["L3\u30B9\u30A4\u30C3\u30C1", sampleL3], ["IPsec VPN", sampleVpn], ["L2TP VPN", sampleL2tp], ["\u58EB", sampleShi], ["曹", sampleSou], ["VPN VLAN", sampleWaVlan], ["再配送ランダム", sampleRedisRandom], ["\u30E9\u30F3\u30C0\u30E0", randNet]].forEach(([l, f]) => {
     const b = document.createElement("button");
     b.textContent = l;
     b.dataset.m = "s_" + l;
@@ -2261,6 +2261,19 @@ function sampleRedisRandom() {
   $("msg").textContent="再配送ランダム: "+n+"台のルーター / 2台のPC ｜ "+edges.map(x=>x.toUpperCase()).join(" → ")+" ｜ PC間のPingで確認。";
 }
 
+function sampleWaVlan() {
+  devs=[];links=[];nid=1;mode="sel";lf=null;
+  const r=addDev("wa",400,220);
+  const pcs=[[130,90,10,10],[130,350,10,11],[670,90,11,10],[670,350,11,11]].map(([x,y,v,h])=>{
+    const p=addDev("pc",x,y);
+    p.ifs[0].ip="192.168."+v+"."+h;
+    p.ifs[0].mask="255.255.255.0";p.gw="192.168."+v+".1";
+    mkLink(r.id,p.id);return p;
+  });
+  sc(r,"en;conf t;interface VLAN10;ip address 192.168.10.1/24;no shutdown;exit;interface VLAN11;ip address 192.168.11.1/24;no shutdown;exit;interface GigaEthernet1.0;no ip address;vlan-type port VLAN10 port 1 2;vlan-type port VLAN11 port 3 4;no shutdown;end");
+  sel=r.id;draw();panel();
+  $("msg").textContent="VPN VLAN: LAN1・2 = VLAN10 / LAN3・4 = VLAN11。PC1からPC2 (192.168.10.11)、PC3 (192.168.11.10) へPing。";
+}
 function sampleSou() {
   devs = []; links = []; nid = 1; mode = "sel"; lf = null;
   const P = (x,y,ip) => { const d=addDev("pc",x,y); d.ifs[0].ip=ip; d.ifs[0].mask="255.255.255.0"; d.gw=""; return d; };
