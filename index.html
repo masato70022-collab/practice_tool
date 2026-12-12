@@ -1893,7 +1893,7 @@ function draw() {
   const vs = vpnSessions(), vup = /* @__PURE__ */ new Set();
   vs.forEach((s, n) => {
     if (s.over) return;
-    const ax = s.a.x, ay = s.a.y, bx = s.b.x, by = s.b.y, dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, o = s.k === "IPsec" ? (dx*dy>0?70:-70) : 130, cx = (ax + bx) / 2 - dy / L * o, cy = (ay + by) / 2 + dx / L * o, col = s.k === "IPsec" ? "#1a9b4b" : s.k === "L2TP/IPsec" ? "#0f8b9e" : "#7a4fd1", mx = (ax + bx) / 4 + cx / 2, my = (ay + by) / 4 + cy / 2;
+    const ax = s.a.x, ay = s.a.y, bx = s.b.x, by = s.b.y, dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, o = s.k === "IPsec" ? (dx*dy>0?70:-70) : s.k === "L2TP/IPsec" && dy!==0 ? Math.sign(dx*dy||1)*Math.min(260,L*0.5) : 130, cx = (ax + bx) / 2 - dy / L * o, cy = (ay + by) / 2 + dx / L * o, col = s.k === "IPsec" ? "#1a9b4b" : s.k === "L2TP/IPsec" ? "#0f8b9e" : "#7a4fd1", mx = (ax + bx) / 4 + cx / 2, my = (ay + by) / 4 + cy / 2;
     el("path", { d: `M${ax} ${ay}Q${cx} ${cy} ${bx} ${by}`, fill: "none", stroke: col, "stroke-width": 4, "stroke-linecap": "round", opacity: 0.85, class: "vf", style: "pointer-events:none" });
     const lb = s.k + " VPN UP", w = lb.length * 6.2 + 26;
     el("rect", { x: mx - w / 2, y: my - 10, width: w, height: 20, rx: 10, fill: col, style: "pointer-events:none" });
