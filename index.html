@@ -2487,6 +2487,7 @@ function randNet() {
       const lb = (x) => `172.16.24.${x.i - n + 1}`;
       r += vt === "ipsec" ? `int loopback0.0;ip address ${lb(N)}/32;exit;` + ipsecCfg(N.myIp, o.myIp, lb(N), lb(o)) + `int l2tp0;l2tp source loopback0.0;l2tp peer ${lb(o)};l2tp encapsulation l2tpv3;bridge ieee 1;exit;led vpn l2tp;` : `int l2tp0;l2tp source GigaEthernet0.0;l2tp peer ${o.myIp};l2tp encapsulation l2tpv3;bridge ieee 1;exit;led vpn l2tp;`;
       if(tagged)r=r.replace("bridge ieee 1;exit;led vpn l2tp;","vlan-type tagged VLAN11 tag-id 10;vlan-type tagged VLAN12 tag-id 20;no shut;exit;led vpn l2tp;");
+      if(vt==="ipsec")r=r.replace("led vpn l2tp;","led vpn ipsec;");
     } else if (proto === "static") {
       const m = hops(N);
       nodes.forEach((Y2) => {
@@ -2640,9 +2641,9 @@ function sampleSou() {
   const wan=(ip,gw,lo)=>`en;conf t;int GigaEthernet0.0;ip address ${ip}/30;no shut;ip route default ${gw};int loopback0.0;ip address ${lo}/32;exit;bridge ieee enable;bridge irb enable;`;
   const l2=(n,peer,group)=>`int VLAN${group};no ip address;bridge ieee ${group+1};no shut;exit;int VLAN${group+10};no ip address;bridge ieee ${group+1};no shut;exit;int l2tp${n};vlan-type tagged VLAN${group+10} tag-id ${group*10};l2tp source loopback0.0;l2tp peer ${peer};l2tp encapsulation l2tpv3;no shut;exit;`;
   const ip2=(...args)=>ipsecCfg(...args).replace(/IPsec0/g,"IPsec1");
-  sc(a,wan("192.168.101.2","192.168.101.1","172.16.24.1")+ipsecCfg("192.168.101.2","192.168.104.2","172.16.24.1","172.16.24.2")+ip2("192.168.101.2","192.168.105.2","172.16.24.1","172.16.24.3")+l2(0,"172.16.24.2",1)+l2(1,"172.16.24.3",2)+"led vpn l2tp;end");
-  sc(b,wan("192.168.104.2","192.168.104.1","172.16.24.2")+ipsecCfg("192.168.104.2","192.168.101.2","172.16.24.2","172.16.24.1")+l2(0,"172.16.24.1",1)+"led vpn l2tp;end");
-  sc(c,wan("192.168.105.2","192.168.105.1","172.16.24.3")+ipsecCfg("192.168.105.2","192.168.101.2","172.16.24.3","172.16.24.1")+l2(0,"172.16.24.1",2)+"led vpn l2tp;end");
+  sc(a,wan("192.168.101.2","192.168.101.1","172.16.24.1")+ipsecCfg("192.168.101.2","192.168.104.2","172.16.24.1","172.16.24.2")+ip2("192.168.101.2","192.168.105.2","172.16.24.1","172.16.24.3")+l2(0,"172.16.24.2",1)+l2(1,"172.16.24.3",2)+"led vpn ipsec;end");
+  sc(b,wan("192.168.104.2","192.168.104.1","172.16.24.2")+ipsecCfg("192.168.104.2","192.168.101.2","172.16.24.2","172.16.24.1")+l2(0,"172.16.24.1",1)+"led vpn ipsec;end");
+  sc(c,wan("192.168.105.2","192.168.105.1","172.16.24.3")+ipsecCfg("192.168.105.2","192.168.101.2","172.16.24.3","172.16.24.1")+l2(0,"172.16.24.1",2)+"led vpn ipsec;end");
   sc(a,"en;conf t;interface GigaEthernet1.0;no ip address;vlan-type port VLAN1 port 1;vlan-type port VLAN2 port 2;no shut;end");
   sc(b,"en;conf t;interface GigaEthernet1.0;no ip address;vlan-type port VLAN1 port 1;no shut;end");
   sc(c,"en;conf t;interface GigaEthernet1.0;no ip address;vlan-type port VLAN2 port 1;no shut;end");
@@ -2665,7 +2666,7 @@ function sampleVpn() {
   b.name = "VPN2";
   n.name = "Internet";
   [[p1, a], [p2, b], [a, n], [n, b]].forEach(([x, y]) => mkLink(x.id, y.id));
-  const ia = (i, ip) => `int g0/${i};ip address ${ip} 255.255.255.252;no shut;`, wan = (ip) => `int GigaEthernet0.0;ip address ${ip}/30;no shut;`, br = "bridge ieee enable;bridge irb enable;int GigaEthernet1.0;bridge ieee 1;no shut;exit;", l2 = (lo, pl) => `int loopback0.0;ip address ${lo}/32;exit;int l2tp0;l2tp source loopback0.0;l2tp peer ${pl};l2tp encapsulation l2tpv3;bridge ieee 1;exit;led vpn l2tp;`;
+  const ia = (i, ip) => `int g0/${i};ip address ${ip} 255.255.255.252;no shut;`, wan = (ip) => `int GigaEthernet0.0;ip address ${ip}/30;no shut;`, br = "bridge ieee enable;bridge irb enable;int GigaEthernet1.0;bridge ieee 1;no shut;exit;", l2 = (lo, pl) => `int loopback0.0;ip address ${lo}/32;exit;int l2tp0;l2tp source loopback0.0;l2tp peer ${pl};l2tp encapsulation l2tpv3;bridge ieee 1;exit;led vpn ipsec;`;
   sc(a, "en;conf t;" + wan("192.168.101.2") + "ip route default 192.168.101.1;" + br + ipsecCfg("192.168.101.2", "192.168.102.2", "172.16.24.1", "172.16.24.2") + l2("172.16.24.1", "172.16.24.2") + "end");
   sc(b, "en;conf t;" + wan("192.168.102.2") + "ip route default 192.168.102.1;" + br + ipsecCfg("192.168.102.2", "192.168.101.2", "172.16.24.2", "172.16.24.1") + l2("172.16.24.2", "172.16.24.1") + "end");
   sc(n, "en;conf t;" + ia(0, "192.168.101.1") + ia(1, "192.168.102.1") + "end");
