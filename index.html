@@ -1527,7 +1527,58 @@ function vpnSessions() {
 document.addEventListener("pointerdown",e=>{const d=document.getElementById("linkDetail");if(!d.hidden&&!d.contains(e.target))d.hidden=true;});
 window.addEventListener("resize",()=>{document.getElementById("linkDetail").hidden=true;});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")document.getElementById("linkDetail").hidden=true;});
+const SAVE_KEY = "practice_tool.topology.v1";
+let restoringTopology = false;
+function topologySnapshot() {
+  return {version:1,devs,links,nid,sel};
+}
+function saveTopology() {
+  if(restoringTopology) return;
+  try { localStorage.setItem(SAVE_KEY,JSON.stringify(topologySnapshot())); }
+  catch(e) { const status=$("saveStatus"); if(status) status.textContent="自動保存できません。JSONで保存してください。"; }
+}
+function decodeTopology(raw) {
+  const x=JSON.parse(raw);
+  if(!x || x.version!==1 || !Array.isArray(x.devs) || !Array.isArray(x.links) || x.devs.length>500 || x.links.length>2000) throw Error("構成形式が不正です");
+  const ids=new Map();
+  for(const d of x.devs) {
+    if(!d || !Number.isSafeInteger(d.id) || d.id<1 || ids.has(d.id) || !["pc","rt","sw"].includes(d.t) || typeof d.name!=="string" || !Number.isFinite(d.x) || !Number.isFinite(d.y) || !Array.isArray(d.ifs) || d.ifs.length>10000 || !Array.isArray(d.out) || typeof d.mode!=="string" || (d.t!=="pc" && (!Array.isArray(d.st) || !d.vl || !d.acls))) throw Error("機器情報が不正です");
+    d.ifs.forEach((v,i)=>{if(v===null) delete d.ifs[i]; else if(typeof v!=="object" || Array.isArray(v)) throw Error("インターフェース情報が不正です");});
+    ids.set(d.id,d);
+  }
+  for(const l of x.links) if(!l || !ids.has(l.a) || !ids.has(l.b) || l.a===l.b || !Number.isInteger(l.ia) || !Number.isInteger(l.ib) || !ids.get(l.a).ifs[l.ia] || !ids.get(l.b).ifs[l.ib]) throw Error("接続情報が不正です");
+  x.nid=Math.max(1,...x.devs.map(d=>d.id+1),Number.isSafeInteger(x.nid)?x.nid:1);
+  x.sel=ids.has(x.sel)?x.sel:null;
+  return x;
+}
+function applyTopology(x) {
+  devs=x.devs;links=x.links;nid=x.nid;sel=x.sel;mode="sel";lf=null;drag=null;
+}
+function importTopology(raw) {
+  const x=decodeTopology(raw), previous=topologySnapshot();
+  restoringTopology=true;
+  try { applyTopology(x);draw();panel(); }
+  catch(e) { applyTopology(previous);draw();panel();throw e; }
+  finally { restoringTopology=false; }
+  saveTopology();
+}
+function setupTopologyControls() {
+  const row=document.createElement("div");
+  row.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:7px;width:100%;flex-basis:100%;padding-top:6px;border-top:1px solid var(--line)";
+  const label=document.createElement("span");label.textContent="構成管理";label.style.cssText="font-size:12px;color:var(--sub)";row.appendChild(label);
+  const button=(name,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=name;b.style.minHeight="44px";b.onclick=fn;row.appendChild(b);};
+  button("JSON保存",()=>{
+    const url=URL.createObjectURL(new Blob([JSON.stringify(topologySnapshot(),null,2)],{type:"application/json"}));
+    const a=document.createElement("a");a.href=url;a.download="network-topology.json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
+  });
+  const file=document.createElement("input");file.type="file";file.accept=".json,application/json";file.hidden=true;row.appendChild(file);
+  button("JSON読込",()=>file.click());
+  file.onchange=async()=>{const f=file.files[0];file.value="";if(!f)return;try{if(f.size>20000000)throw Error("ファイルが大きすぎます");const raw=await f.text();decodeTopology(raw);if(!confirm("現在の構成を読み込んだ構成で置き換えますか？"))return;importTopology(raw);$("msg").textContent="構成を読み込みました。";}catch(e){alert("読み込めませんでした: "+e.message);}};
+  const status=document.createElement("span");status.id="saveStatus";status.textContent="自動保存 ON";status.style.cssText="font-size:12px;color:var(--sub)";row.appendChild(status);
+  tb.appendChild(row);
+}
 function draw() {
+  saveTopology();
   document.getElementById("linkDetail").hidden=true;
   cv.innerHTML = "";
   [...tb.children].forEach((b) => b.classList.toggle("on", b.dataset.m === mode));
@@ -1935,7 +1986,7 @@ function sampleRouter(q) {
     $("msg").textContent = "\u30EB\u30FC\u30BF\u30FC\u30B5\u30F3\u30D7\u30EB: PC1\u304B\u3089 192.168.2.10 \u306BPing\u3002R1\u3067 show ip route / show ip protocols\u3002";
   }
 }
-sampleRouter(1);
+
 function resetAll() {
   devs = [];
   links = [];
@@ -2230,7 +2281,13 @@ function sampleVpn() {
   panel();
   $("msg").textContent = "IPsec\u30B5\u30F3\u30D7\u30EB (L2TP over IPsec): IKE/IPsec\u306E\u5BFE\u5411\u306FWAN(192.168.101.2 \u21D4 192.168.102.2)\u3001IPsec\u3067\u5B88\u308B\u901A\u4FE1\u3068L2TP\u306Esource/peer\u306F\u30EB\u30FC\u30D7\u30D0\u30C3\u30AF(172.16.24.1 \u21D4 172.16.24.2)\u3002PC1\u304B\u3089 192.168.10.11 \u306BPing\u3001VPN\u3067 show vpn / show l2tp / show run\u3002";
 }
+setupTopologyControls();
+let loadedTopology=false;
+try { const raw=localStorage.getItem(SAVE_KEY); if(raw){applyTopology(decodeTopology(raw));loadedTopology=true;} } catch(e){$("saveStatus").textContent="保存データを復元できませんでした";}
+if(!loadedTopology) sampleRouter(1);
 draw();
 panel();
+window.addEventListener("pagehide",saveTopology);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveTopology();});
 
 </script></body></html>
