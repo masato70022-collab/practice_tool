@@ -98,6 +98,7 @@ for (let v = 0; v < 10; v++) {
 }
 IF[20] = "GigaEthernet0.0";
 IF[999] = "GigaEthernet1.0";
+IF[100]="VLAN0";
 for (let v = 0; v < 4; v++) IF[21 + v] = "LAN" + (v + 1);
 for (let v = 0; v < 4; v++) IF[70 + v] = "IPsec" + v;
 let devs = [], links = [], nid = 1, mode = "sel", sel = null, lf = null, drag = null, busy = 0;
@@ -150,7 +151,7 @@ function mkLink(a, b) {
   links.push({ a, b, ia, ib });
   return 1;
 }
-const pm = (f) => f.mode || "access", pv = (f) => f.vlan || 1, carries = (f, v) => pm(f) === "trunk" ? !f.allow || f.allow.includes(v) : pv(f) === v, isL2 = (d, q) => d.t === "sw" || !!(d.ifs[q] && d.ifs[q].sw);
+const pm = (f) => f.mode || "access", pv = (f) => f.vlan ?? 1, carries = (f, v) => pm(f) === "trunk" ? !f.allow || f.allow.includes(v) : pv(f) === v, isL2 = (d, q) => d.t === "sw" || !!(d.ifs[q] && d.ifs[q].sw);
 let tdep = 0;
 const tsrcIp = (D, f) => f.tsrcIx != null ? (D.ifs[f.tsrcIx] || {}).ip || "" : f.tsrc || "", srcIx = (r, s) => {
   let m = /^(?:loopback|lo)(\d+)(?:\.\d+)?$/i.exec(s);
@@ -219,7 +220,7 @@ function reach(d, i) {
     });
   };
   if (i >= 100) {
-    const v = i - 100;
+    const v = d.wa && d.ifs[i].bg ? 900+d.ifs[i].bg : i - 100;
     d.ifs.forEach((f, p) => {
       if (p < 100 && isL2(d, p) && carries(f, v)) send(d, p, v, [d.id]);
     });
@@ -238,6 +239,7 @@ function reach(d, i) {
       seen.add(k);
       const pp = [...path, x];
       if (X.ifs[100 + w]) res.push({ d: X, i: 100 + w, path: pp });
+      if(X.wa) X.ifs.forEach((g,j)=>{if(j>=100 && j<116 && g.bg && 900+g.bg===w) res.push({d:X,i:j,path:pp});});
       X.ifs.forEach((g, p) => {
         if (p < 100 && p !== xp && isL2(X, p) && carries(g, w)) send(X, p, w, pp);
       });
@@ -640,7 +642,7 @@ cmd("up", "show running-config", (r) => {
     g();
     say(r, "bridge ieee enable");
   }
-  Object.keys(r.vl || {}).forEach((v) => {
+  Object.keys(r.wa ? {} : r.vl || {}).forEach((v) => {
     if (v != 1) {
       g();
       say(r, "vlan " + v + "\n name " + r.vl[v]);
@@ -651,6 +653,7 @@ cmd("up", "show running-config", (r) => {
     if (f.hw) return;
     g();
     say(r, "interface " + IF[i]);
+    if(r.wa && i===999) Object.entries(r.waVlans||{}).forEach(([n,p])=>say(r," vlan-type port VLAN"+n+" port "+p.join(" ")));
     if (f.tun) {
       if (f.enc) say(r, " l2tp encapsulation " + f.enc);
       if (f.tsrcIx != null) say(r, " l2tp source " + IF[f.tsrcIx]);
@@ -731,11 +734,32 @@ function mkIf(r, k, n) {
     mk(70 + n, { ipn: n, up: 0 });
   } else if (k === "vlan") {
     if (!r.l3 && !r.wa) return "% SVI\u306FL3\u30B9\u30A4\u30C3\u30C1/VPN\u306E\u307F";
-    if (!(n > 0 && n < 100)) return "% VLAN\u756A\u53F7\u306F1-99";
+    if (!(r.wa ? Number.isInteger(n)&&n>=0&&n<16 : n>0&&n<100)) return "% VLAN\u756A\u53F7\u306F1-99";
     r.vl[n] = r.vl[n] || nv(n);
     mk(100 + n, { svi: n });
   } else return "% Invalid interface";
 }
+function syncWaPorts(r) {
+  const map=r.waVlans||{}, active=Object.keys(map).length>0;
+  for(let p=1;p<=4;p++){
+    const n=Object.keys(map).find(n=>map[n].includes(p)), f=r.ifs[20+p];
+    f.vlan=n!==undefined?(r.ifs[100+Number(n)]?.bg?900+r.ifs[100+Number(n)].bg:Number(n)):active?950+p:r.ifs[999].bg?900+r.ifs[999].bg:899;
+  }
+}
+cmd("i","vlan-type port * port **",(r,a)=>{
+  if(!r.wa||r.ctx!==999)return "% GigaEthernet1.0 only";
+  const m=/^vlan(\d+)$/i.exec(a[0]), n=m?+m[1]:-1, ports=a.slice(1).map(Number);
+  if(n<0||n>15||!r.ifs[100+n]||!ports.length||ports.some(p=>!Number.isInteger(p)||p<1||p>4))return "% interface VLAN0-VLAN15 / port 1-4";
+  if(r.ifs[999].ip||r.ifs[999].bg)return "% Remove GE1.0 IP address / bridge first";
+  const map=r.waVlans||(r.waVlans={});
+  if(Object.entries(map).some(([k,v])=>+k!==n&&v.some(p=>ports.includes(p))))return "% Port already assigned";
+  map[n]=[...new Set(ports)];syncWaPorts(r);
+});
+cmd("i","no vlan-type port *",(r,a)=>{
+  if(!r.wa||r.ctx!==999)return "% GigaEthernet1.0 only";
+  const m=/^vlan(\d+)$/i.exec(a[0]);if(!m)return "% Invalid VLAN";
+  if(r.waVlans)delete r.waVlans[+m[1]];syncWaPorts(r);
+});
 cmd("c", "interface *", (r, a) => {
   const m = /^(loopback|lo|bvi|vlan)0?\.?(\d+)$/i.exec(a[0]), m2 = /^l2tp(\d+)$/i.exec(a[0]), m3 = /^ipsec(\d+)$/i.exec(a[0]);
   if (m) return mkIf(r, m[1], +m[2]);
@@ -849,6 +873,7 @@ cmd("i", "bridge ieee *", (r, a) => {
     f.bg = n;
     return;
   }
+  if(r.wa && r.ctx>=100 && r.ctx<116){f.bg=n;syncWaPorts(r);return;}
   f.bg = n;
   f.sw = 1;
   f.mode = "access";
@@ -869,6 +894,7 @@ cmd("i", "no bridge ieee", (r) => {
     return;
   }
   delete f.bg;
+  if(r.wa && r.ctx>=100 && r.ctx<116)syncWaPorts(r);
   f.sw = 0;
   f.vlan = 1;
 });
@@ -1127,6 +1153,7 @@ cmd("c", "interface vlan *", (r, a) => {
 });
 cmd("c", "no interface vlan *", (r, a) => {
   delete r.ifs[100 + +a[0]];
+  if(r.wa && r.waVlans){delete r.waVlans[+a[0]];syncWaPorts(r);}
 });
 const HM = ["hmac-sha1", "hmac-sha2-256", "hmac-sha2-384", "hmac-sha2-512", "hmac-md5"], ENC = ["aes128-cbc", "aes192-cbc", "aes256-cbc", "3des-cbc", "des-cbc"], mkObj = (r, k, n, init, m) => {
   if (!r.wa) return "% IPsec\u306FVPN\u30B7\u30EA\u30FC\u30BA\u306E\u307F";
