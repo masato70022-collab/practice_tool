@@ -167,7 +167,7 @@ const tsrcIp = (D, f) => f.tsrcIx != null ? (D.ifs[f.tsrcIx] || {}).ip || "" : f
   const i = ifIdx(s);
   return i >= 0 && r.ifs[i] && !r.ifs[i].hw ? i : -1;
 };
-function l2s(D, f) {
+function l2s(D, f, active=false) {
   if(!f.up)return {err:"L2TP shutdown"};
   if (!/^l2tpv[23]$/.test(f.enc || "")) return { err: "l2tp encapsulation (l2tpv2/l2tpv3) \u304C\u672A\u8A2D\u5B9A" };
   const src = tsrcIp(D, f);
@@ -181,19 +181,18 @@ function l2s(D, f) {
   });
   if (bp < 0) return { err: "\u5BFE\u5411\u5074\u306E\u8A2D\u5B9A\u304C\u4E00\u81F4\u3057\u307E\u305B\u3093 (encapsulation/source/peer/key)" };
   const pD=vpnPeer(D,f.tdst,src),pB=vpnPeer(B2,src,f.tdst);
-  const protectedIntent=(r,ip)=>Object.values(r.ipsPol||{}).some(x=>selectorMatch(x.rid,ip));
   let ips=0;
   if(pD||pB||protectedIntent(D,f.tdst)||protectedIntent(B2,src)){
     if(!pD||!pB)return {err:"L2TP/IPsec: selector or IPsec configuration mismatch"};
-    const x=tunnel(D,pD,0);
+    const x=tunnel(D,pD,0,active);
     if(x.B!==B2||x.q.ifx!==pB.ifx)return {err:"L2TP/IPsec: "+(x.err||"peer mismatch")};
     ips=1;
   }
   tdep++;
   let u, w;
   try {
-    u = fwd(D, f.tdst, src, 1);
-    if (u.ok) w = fwd(B2, src, f.tdst, 1);
+    u = fwd(D, f.tdst, src, 1,false,active);
+    if (u.ok) w = fwd(B2, src, f.tdst, 1,false,active);
   } finally {
     tdep--;
   }
@@ -203,7 +202,7 @@ function l2s(D, f) {
 function routingOn(d){return !d.l3||d.routing!==false;}
 function vlanOn(d,n){return !!d.vl?.[n]&&(!d.wa||!!d.ifs[100+n]?.up);}
 function portOn(d,i){const f=d.ifs[i];if(!f?.up)return false;if(d.wa&&f.hw){if(!d.ifs[999]?.up)return false;const n=Object.keys(d.waVlans||{}).find(n=>d.waVlans[n].includes(i-20));if(n!==undefined)return vlanOn(d,+n);}if(!d.wa&&f.svi!=null)return vlanOn(d,f.svi);if(d.wa&&i>=100&&i<116)return vlanOn(d,i-100);return true;}
-function reach(d, i) {
+function reach(d, i, active=false) {
   if(!portOn(d,i))return [];
   const res = [], q = [], seen = /* @__PURE__ */ new Set([d.id + ":" + (i >= 100 ? i - 100 : "x")]);
   const send = (D, p, v, path) => {
@@ -211,7 +210,7 @@ function reach(d, i) {
     if(!portOn(D,p))return;
     if(!D.wa&&isL2(D,p)&&v<100&&!vlanOn(D,v))return;
     if (f && f.tun) {
-      const t = l2s(D, f);
+      const t = l2s(D, f,active);
       if(t.ok){
         const remote=t.B.ifs[t.bp], map=f.tagVlans||{}, tagged=Object.keys(map).length>0;
         if(tagged){
@@ -461,21 +460,35 @@ const peersOf = (r) => {
   return r.vpn.peers;
 };
 const selectorMatch=(sel,ip)=>{const q=pfx(sel);return !!q&&V(ip)&&NET(ip,q[1])===NET(q[0],q[1]);};
-const vpnPeer=(r,ip,src)=>r.vpn&&peersOf(r).find(p=>selectorMatch(p.sr,ip)&&(!src||selectorMatch(p.sl,src)));
+function boundPolicies(r){return r.ifs.flatMap((f,i)=>{const P=f?.ipn!=null&&r.ipsProf?.[f.map],pol=P&&r.ipsPol?.[P.ipol];return pol?[{i,pol}]:[];});}
+const protectedIntent=(r,ip,src)=>boundPolicies(r).some(({pol})=>selectorMatch(pol.rid,ip)&&(!src||selectorMatch(pol.lid,src)));
+const vpnPeer=(r,ip,src)=>{const a=r.vpn?peersOf(r).filter(p=>selectorMatch(p.sr,ip)&&(!src||selectorMatch(p.sl,src))):[];return a.length===1?a[0]:undefined;};
 const ipsecSA=new Map();
-function saState(r,p,B,q){
- const key=[r.id+":"+p.ifx,B.id+":"+q.ifx].sort().join("|");
- const sig=JSON.stringify([p,q].sort((a,b)=>a.lid.localeCompare(b.lid)));
- const now=Date.now(), life=Math.min(+p.ikp.life||86400,+q.ikp.life||86400,+p.ipp.life||3600,+q.ipp.life||3600)*1000;
+function pruneSA(){for(const [k,x] of ipsecSA)if(!x.ends.every(([d,i])=>devs.includes(d)&&d.ifs[i]?.up&&d.ifs[i]?.map))ipsecSA.delete(k);}
+function resetSA(r,i){for(const [k,x] of ipsecSA)if(x.ends.some(([d,j])=>d===r&&(i==null||i===j)))ipsecSA.delete(k);}
+function saState(r,p,B,q,active){
+ const ends=[[r,p.ifx],[B,q.ifx]].sort((a,b)=>a[0].id-b[0].id||a[1]-b[1]);
+ const key=ends.map(([d,i])=>d.id+":"+i).join("|");
+ const sig=JSON.stringify(ends[0][0]===r?[p,q]:[q,p]);
+ const now=Date.now(), ikeLife=Math.min(+p.ikp.life||86400,+q.ikp.life||86400)*1000, espLife=Math.min(+p.ipp.life||3600,+q.ipp.life||3600)*1000;
  let st=ipsecSA.get(key);
- if(!st||st.sig!==sig||st.r!==[r,B].sort((a,b)=>a.id-b.id)[0]){st={sig,r:[r,B].sort((a,b)=>a.id-b.id)[0],until:now+life};ipsecSA.set(key,st);}
- if(now>=st.until){if(p.rekey||q.rekey)st.until=now+life;else return {err:"IPsec SA expired (rekey disabled)"};}
- return {remaining:Math.ceil((st.until-now)/1000)};
+ if(st&&(st.sig!==sig||st.ends.some(([d,i],j)=>d!==ends[j][0]||i!==ends[j][1])))st=null;
+ const renew=p.rekey||q.rekey;
+ if(!st||now>=st.ikeUntil||now>=st.espUntil){
+   if(!active){if(st&&!renew)return {err:"SA expired; traffic required to reconnect"};return {pending:!st,remaining:st?Math.ceil(espLife/1000):0,ikeRemaining:st?Math.ceil(ikeLife/1000):0};}
+   st={sig,ends,ikeUntil:!st||now>=st.ikeUntil?now+ikeLife:st.ikeUntil,espUntil:!st||now>=st.espUntil?now+espLife:st.espUntil};
+   ipsecSA.set(key,st);
+ }
+ return {remaining:Math.ceil((st.espUntil-now)/1000),ikeRemaining:Math.ceil((st.ikeUntil-now)/1000)};
 }
-function tunnel(r, p, dep) {
+function tunnel(r, p, dep, active=false) {
   const B2 = devs.find((d) => d.vpn && owns(d, p.ip));
   if (!B2) return { err: "IKE\u5931\u6557: \u5BFE\u5411 " + p.ip + " \u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093" };
-  const q = peersOf(B2).find(x=>x.ip===p.lid&&x.lid===p.rid&&x.rid===p.lid&&x.sl===p.sr&&x.sr===p.sl);
+  const candidates=peersOf(B2).filter(x=>x.ip===p.lid&&x.lid===p.rid&&x.rid===p.lid);
+  const matches=candidates.filter(x=>x.sl===p.sr&&x.sr===p.sl);
+  if(candidates.length&&!matches.length)return {err:"IPsec selector mismatch"};
+  if(matches.length>1)return {err:"Ambiguous IPsec peer"};
+  const q=matches[0];
   if (!q) return { err: "IKE\u5931\u6557: \u5BFE\u5411\u5074\u306EIPsec\u30A4\u30F3\u30BF\u30FC\u30D5\u30A7\u30FC\u30B9\u304C\u7121\u52B9\u3067\u3059 (shutdown / ipsec map\u30FBprofile\u30FBpolicy \u304C\u672A\u8A2D\u5B9A)" };
   if (!owns(r, p.lid)) return { err: "IKE\u5931\u6557: IKE policy \u306E local-id " + p.lid + " \u304C\u81EA\u6A5F\u306EWAN\u30A2\u30C9\u30EC\u30B9\u3067\u306F\u3042\u308A\u307E\u305B\u3093" };
   if (q.psk !== p.psk) return { err: "IKE\u5931\u6557: \u4E8B\u524D\u5171\u6709\u9375\u304C\u4E0D\u4E00\u81F4" };
@@ -490,10 +503,11 @@ function tunnel(r, p, dep) {
   const w = fwd(B2, q.ip, q.lid, dep + 1, true);
   if (!w.ok) return { err: "IKE\u5931\u6557: \u5BFE\u5411\u304B\u3089\u306E\u623B\u308A\u304C\u5230\u9054\u3067\u304D\u307E\u305B\u3093 (" + w.err + ")" };
   if(u.egress!==p.lid||w.egress!==q.lid)return {err:"IKE WAN egress mismatch"};
-  const sa=saState(r,p,B2,q);if(sa.err)return sa;
-  return { B: B2, u, q, remaining:sa.remaining };
+  const sa=saState(r,p,B2,q,active);if(sa.err)return sa;
+  return { B: B2, u, q, ...sa };
 }
-function fwd(s, dip, sip, dep = 0, underlay=false) {
+function fwd(s, dip, sip, dep = 0, underlay=false,active=true) {
+  if(active)pruneSA();
   let egress;
   const T = tables(), path = [s.id], hops = [];
   let cur2 = s;
@@ -508,8 +522,10 @@ function fwd(s, dip, sip, dep = 0, underlay=false) {
       oi = 0;
       nh = NET(dip, f.mask) === NET(f.ip, f.mask) ? dip : cur2.gw;
       if (!V(nh)) return { err: cur2.name + ": GW\u672A\u8A2D\u5B9A", path, hops };
-    } else if (!underlay && cur2.vpn && vpnPeer(cur2, dip,sip)) {
-      const p = vpnPeer(cur2, dip,sip), t = tunnel(cur2, p, dep);
+    } else if (!underlay && cur2.vpn && (vpnPeer(cur2,dip,sip)||protectedIntent(cur2,dip,sip)) && (!route(cur2,dip,T)||route(cur2,dip,T).b<32)) {
+      const p = vpnPeer(cur2, dip,sip);
+      if(!p)return {err:"IPsec configuration invalid or ambiguous",path,hops};
+      const t = tunnel(cur2, p, dep,active);
       if (t.err) return { err: cur2.name + ": " + t.err, path, hops };
       sip = sip || p.sl.split("/")[0];
       if(!acl(cur2,p.ifx,"out",sip,dip)||!acl(t.B,t.q.ifx,"in",sip,dip))return {err:"IPsec ACL denied",path,hops};
@@ -526,7 +542,7 @@ function fwd(s, dip, sip, dep = 0, underlay=false) {
     if(!egress)egress=cur2.ifs[oi].ip;
     sip = sip || cur2.ifs[oi].ip;
     if (cur2.t === "rt" && !acl(cur2, oi, "out", sip, dip)) return { err: cur2.name + " " + IF[oi] + " outACL\u3067\u62D2\u5426", path, hops };
-    const e = reach(cur2, oi).find((x) => {
+    const e = reach(cur2, oi,active).find((x) => {
       const f = x.d.ifs[x.i];
       return ok(f) && f.ip === nh;
     });
@@ -1114,9 +1130,11 @@ cmd("i", "no ip address", (r) => {
   cf(r).mask = "";
 });
 cmd("i", "shutdown", (r) => {
+  resetSA(r);
   cf(r).up = 0;
 });
 cmd("i", "no shutdown", (r) => {
+  if(!cf(r).up)resetSA(r);
   cf(r).up = 1;
 });
 cmd("i", "description **", () => {
@@ -1370,9 +1388,9 @@ cmd("up", "show vpn", (r) => {
       return;
     }
     const t = tunnel(r, P, 0);
-    say(r, IF[i] + "  profile " + f.map + "  peer(WAN) " + P.ip + "  IKE/IPsec: " + (t.err ? "DOWN (" + t.err + ")" : "UP (" + P.mode + " / ESP)"));
+    say(r, IF[i] + "  profile " + f.map + "  peer(WAN) " + P.ip + "  IKE/IPsec: " + (t.err ? "DOWN (" + t.err + ")" : (t.pending?"READY (traffic required)":"UP (" + P.mode + " / ESP)")));
     say(r, "  selector local " + P.sl + "  remote " + P.sr);
-    if(!t.err)say(r,"  SA remaining "+t.remaining+" sec; rekey "+(P.rekey?"enabled":"disabled"));
+    if(!t.err&&!t.pending)say(r,"  IKE SA "+t.ikeRemaining+" sec; IPsec SA "+t.remaining+" sec; rekey "+(P.rekey?"enabled":"disabled"));
   });
   if (!c) say(r, "(IPsec\u30A4\u30F3\u30BF\u30FC\u30D5\u30A7\u30FC\u30B9\u306A\u3057)");
 });
@@ -1715,7 +1733,7 @@ function vpnSessions() {
       if (f && f.tun) {
         try {
           const x = l2s(D, f);
-          if (x.ok) add(D, x.B, x.ips ? "L2TP/IPsec" : f.enc === "l2tpv2" ? "L2TPv2" : "L2TPv3", !x.ips && !!vpnPeer(D, f.tdst));
+          if (x.ok) add(D, x.B, x.ips ? "L2TP/IPsec" : f.enc === "l2tpv2" ? "L2TPv2" : "L2TPv3", [D.id+":"+D.ifs.indexOf(f),x.B.id+":"+x.bp].sort().join("|"));
         } catch (e) {
         }
       }
