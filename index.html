@@ -55,7 +55,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 
 <header>システム練成ツール<small>IOS風CLI / スタティック・RIP・OSPF・再配送・ACL</small></header>
 <div class="wrap"><div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
-<div id="linkDetail" hidden style="border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:12px;margin:8px 0;font-size:14px;"></div><div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで2台を順にクリックすると、ルーターは空いている Gi0/0〜0/3 から順に使います。</div></div>
+<div id="linkDetail" hidden style="border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:12px;position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;box-shadow:0 6px 24px rgba(0,0,0,.35);margin:0;font-size:14px;"></div><div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで2台を順にクリックすると、ルーターは空いている Gi0/0〜0/3 から順に使います。</div></div>
 <div class="box" id="pn">機器をクリックして選択</div></div>
 
 <script>
@@ -1524,6 +1524,9 @@ function vpnSessions() {
   const cov = new Set(s.filter((v) => v.k === "L2TP/IPsec").map((v) => [v.a.id, v.b.id].sort().join()));
   return s.filter((v) => !(v.k === "IPsec" && cov.has([v.a.id, v.b.id].sort().join())));
 }
+document.addEventListener("pointerdown",e=>{const d=document.getElementById("linkDetail");if(!d.hidden&&!d.contains(e.target))d.hidden=true;});
+window.addEventListener("resize",()=>{document.getElementById("linkDetail").hidden=true;});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.getElementById("linkDetail").hidden=true;});
 function draw() {
   document.getElementById("linkDetail").hidden=true;
   cv.innerHTML = "";
@@ -1564,6 +1567,10 @@ function draw() {
         detail.appendChild(row);
       });
       detail.hidden=false;
+      detail.style.left="0px"; detail.style.top="0px";
+      const vw=document.documentElement.clientWidth, vh=window.innerHeight, rect=detail.getBoundingClientRect();
+      detail.style.left=Math.max(8,Math.min(e.clientX-rect.width/2,vw-rect.width-8))+"px";
+      detail.style.top=Math.max(8,Math.min(e.clientY+12+rect.height<=vh-8?e.clientY+12:e.clientY-rect.height-12,vh-rect.height-8))+"px";
     };
     const h=el("line",{x1:A.x+ox,y1:A.y+oy,x2:Bb.x+ox,y2:Bb.y+oy,stroke:"transparent","stroke-width":28,"pointer-events":"stroke",style:"cursor:pointer"});
     h.addEventListener("pointerdown",tapLink);
