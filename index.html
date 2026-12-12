@@ -40,6 +40,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 .con{height:340px;overflow:auto;margin-top:8px;background:#0b1117;color:#d6e2ee;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;padding:6px;border-radius:6px 6px 0 0}
 .pl{display:flex;background:#0b1117;border-radius:0 0 6px 6px;padding:0 6px 6px;color:#7ee0a0;font:12px ui-monospace,Menlo,Consolas,monospace}
 .pl span{white-space:nowrap;padding-top:4px}.pl input{background:#0b1117;color:#d6e2ee;border:0;font:inherit;flex:1;min-width:0;outline:0}
+.con{display:flex;flex-direction:column;box-sizing:border-box}.con .terminal-log{flex:0 0 auto;margin-top:auto;white-space:inherit;min-width:0}
 .con.pc-cmd,.pl.pc-cmd,.pl.pc-cmd input{background:#000;color:#ddd;font-family:Consolas,"Courier New",monospace}.con.pc-cmd{white-space:pre;overflow:auto}.pl.pc-cmd input{caret-color:#fff}.hint{font-size:12px;color:var(--sub);margin-top:6px}
 .qk{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.qk button{padding:8px 14px;font-size:14px;min-height:44px;min-width:44px}
 .wrap>div{min-width:0}.zoomb{display:none}button{touch-action:manipulation}
@@ -2168,7 +2169,7 @@ function panel() {
   }
   let h = `<b>${d.name}</b>`;
   if (d.t === "pc") h += `<label>IP\u30A2\u30C9\u30EC\u30B9</label><input data-k="ip" value="${d.ifs[0].ip}"><label>\u30B5\u30D6\u30CD\u30C3\u30C8\u30DE\u30B9\u30AF</label><input data-k="mask" value="${d.ifs[0].mask}"><label>\u30C7\u30D5\u30A9\u30EB\u30C8\u30B2\u30FC\u30C8\u30A6\u30A7\u30A4</label><input data-k="gw" value="${d.gw}">`;
-  h += `<div class="con ${d.t==="pc"?"pc-cmd":""}" id="con"></div><div class="pl ${d.t==="pc"?"pc-cmd":""}"><span id="pr"></span><input id="ci" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"></div><div class="qk" id="qk"></div><div class="hint">${d.t !== "pc" ? "Tab\u3067\u88DC\u5B8C / ? \u3067\u30B3\u30DE\u30F3\u30C9\u4E00\u89A7 / \u2191\u2193\u3067\u5C65\u6B74 / \u4F8B: show ip route" : "ping x.x.x.x / tracert x.x.x.x / ipconfig / cls / help"}</div>`;
+  h += `<div class="con ${d.t==="pc"?"pc-cmd":""}" id="con"><div class="terminal-log" id="terminalLog"></div></div><div class="pl ${d.t==="pc"?"pc-cmd":""}"><span id="pr"></span><input id="ci" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"></div><div class="qk" id="qk"></div><div class="hint">${d.t !== "pc" ? "Tab\u3067\u88DC\u5B8C / ? \u3067\u30B3\u30DE\u30F3\u30C9\u4E00\u89A7 / \u2191\u2193\u3067\u5C65\u6B74 / \u4F8B: show ip route" : "ping x.x.x.x / tracert x.x.x.x / ipconfig / cls / help"}</div>`;
   p.innerHTML = h;
   p.querySelectorAll("[data-k]").forEach((i) => i.oninput = () => {
     const k = i.dataset.k;
@@ -2320,8 +2321,10 @@ function tab(d, ci) {
 function out(d) {
   const c = $("con");
   if (!c) return;
-  c.textContent = d.out.join("\n");
-  c.scrollTop = 1e9;
+  const log = $("terminalLog");
+  if (!log) return;
+  log.textContent = d.out.join("\n");
+  c.scrollTop = c.scrollHeight;
   $("pr").textContent = d.t === "pc" ? pcPrompt(d) : prompt(d);
 }
 function sampleRouter(q) {
