@@ -61,8 +61,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 :root[data-layout="pc"] .zoomb{display:none}
 :root[data-layout="mobile"] .wrap{grid-template-columns:1fr}
 :root[data-layout="mobile"] #cw{overflow-x:auto;overflow-y:hidden}
-:root[data-layout="mobile"] #cw:not(.fit) #cv{width:760px;min-width:760px}
-:root[data-layout="mobile"] #cw.fit #cv{width:100%;min-width:0}
+
 :root[data-layout="mobile"] .zoomb{display:inline-block}
 :root[data-layout="mobile"] button{min-height:44px}
 :root[data-layout="mobile"] .pl input{font-size:16px}
@@ -2056,7 +2055,7 @@ let pan = null;
 let pinch=null,pinchBlocked=false;
 const mobileLayout=()=>document.documentElement.dataset.layout==="mobile";
 function resetMobileZoom(){
- const cw=$("cw");cw.style.removeProperty("--pinch-width");cw.scrollLeft=0;cw.scrollTop=0;
+ const cw=$("cw");cw.style.removeProperty("--pinch-width");cv.style.removeProperty("width");cv.style.removeProperty("min-width");cv.style.removeProperty("height");cw.scrollLeft=0;cw.scrollTop=0;
  const b=document.querySelector(".zoomb");if(b){b.textContent="全体表示";b.title="構成図を全体表示に戻す";}
  pinch=null;pinchBlocked=false;
 }
@@ -2069,18 +2068,20 @@ function startPinch(t){
 }
 function movePinch(t){
  const g=pinchGeometry(t),cw=$("cw"),width=pinchWidth(pinch.width,g.distance/pinch.distance,cw.clientWidth);
- cw.style.setProperty("--pinch-width",width+"px");
+ cv.style.setProperty("width",width+"px","important");cv.style.setProperty("min-width","0","important");cv.style.setProperty("height",(width*440/800)+"px","important");
  const rect=cv.getBoundingClientRect();
  cw.scrollLeft+=rect.left+pinch.fx*rect.width-g.x;
  cw.scrollTop+=rect.top+pinch.fy*rect.height-g.y;
 }
 const pinchArea=$("cw");
-pinchArea.addEventListener("touchstart",e=>{
- if(!mobileLayout()||e.touches.length<2)return;
+// Capture multi-touch independently of SVG child redraws.
+const inPinchArea=e=>Array.from(e.touches).some(t=>pinchArea.contains(t.target));
+document.addEventListener("touchstart",e=>{
+ if(!mobileLayout()||e.touches.length<2||!inPinchArea(e))return;
  e.preventDefault();e.stopPropagation();startPinch(e.touches);
 },{capture:true,passive:false});
-pinchArea.addEventListener("touchmove",e=>{
- if(!mobileLayout()||(!pinchBlocked&&e.touches.length<2))return;
+document.addEventListener("touchmove",e=>{
+ if(!mobileLayout()||(!pinchBlocked&&(e.touches.length<2||!inPinchArea(e))))return;
  e.preventDefault();e.stopPropagation();
  if(e.touches.length>=2){if(!pinch)startPinch(e.touches);movePinch(e.touches);}
 },{capture:true,passive:false});
@@ -2089,8 +2090,8 @@ function finishPinch(e){
  e.preventDefault();e.stopPropagation();drag=null;pan=null;pinch=null;
  if(!e.touches.length)pinchBlocked=false;
 }
-pinchArea.addEventListener("touchend",finishPinch,{capture:true,passive:false});
-pinchArea.addEventListener("touchcancel",finishPinch,{capture:true,passive:false});
+document.addEventListener("touchend",finishPinch,{capture:true,passive:false});
+document.addEventListener("touchcancel",finishPinch,{capture:true,passive:false});
 window.addEventListener("blur",()=>{pinch=null;pinchBlocked=false;});
 cv.addEventListener("touchmove", (e) => {
   if (drag || pan) e.preventDefault();
@@ -2635,7 +2636,7 @@ function setupLayoutPicker(){
  const cw=$("cw"),prev=root.dataset.layout,b=document.querySelector(".zoomb");
  root.dataset.layout=v;picker.value=v;setLayoutTab("net");
  if(v==="mobile"){resetMobileZoom();}
- else {cw.style.removeProperty("--pinch-width");if(prev==="mobile"&&b){b.textContent=cw.classList.contains("fit")?"🔍 拡大表示":"🔍 全体表示";b.title="図の拡大/全体表示を切り替え";}}
+ else {cw.style.removeProperty("--pinch-width");cv.style.removeProperty("width");cv.style.removeProperty("min-width");cv.style.removeProperty("height");if(prev==="mobile"&&b){b.textContent=cw.classList.contains("fit")?"🔍 拡大表示":"🔍 全体表示";b.title="図の拡大/全体表示を切り替え";}}
 };
  apply(value);
  picker.onchange=()=>{apply(picker.value);try{localStorage.setItem(key,picker.value);}catch(e){}};
