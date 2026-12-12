@@ -64,14 +64,25 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 :root[data-layout="mobile"] #cw{overflow-x:auto;overflow-y:hidden}
 
 :root[data-layout="mobile"] .zoomb{display:inline-block}
-:root[data-layout="mobile"] button{min-height:44px}
+:root[data-layout="mobile"] button{min-height:34px;padding:4px 8px;font-size:12px}
+:root[data-layout="mobile"] .tools{gap:3px;margin-bottom:4px}
+:root[data-layout="mobile"] .tools>div{gap:4px!important}
+:root[data-layout="mobile"] .tools>div>div{gap:3px!important}
+:root[data-layout="mobile"] .qk{gap:4px;margin-top:4px}
+:root[data-layout="mobile"] .qk button{min-width:34px;min-height:34px;padding:4px 9px;font-size:12px}
+:root[data-layout="mobile"] .appHeader{gap:4px 6px;padding:5px 8px}
+:root[data-layout="mobile"] .headerTopology{gap:3px}
+:root[data-layout="mobile"] .headerTopology button{min-height:32px;padding:3px 6px;font-size:11px}
+:root[data-layout="mobile"] .wrap{gap:4px;padding-top:4px;padding-bottom:4px}
+:root[data-layout="mobile"] #mobileNav button{min-height:40px}
+:root[data-layout="mobile"] .layoutPicker select{padding:2px;font-size:14px}
 :root[data-layout="mobile"] .pl input{font-size:16px}
-:root[data-layout="mobile"] .con{height:45vh}
+:root[data-layout="mobile"] .con{height:55vh;height:55dvh}
 :root[data-layout="mobile"] body{padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))}
 :root[data-layout="mobile"] #mobileNav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:50;gap:6px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line)}
 #mobileNav button{flex:1}
 :root[data-layout="mobile"][data-tab="net"] #pn,:root[data-layout="mobile"][data-tab="cli"] #networkPane{display:none}
-:root[data-layout="mobile"] #cw{width:100%;aspect-ratio:800/440;position:relative;overflow:hidden;touch-action:none;overscroll-behavior:contain;border:1px solid var(--line);border-radius:8px;box-sizing:border-box}
+:root[data-layout="mobile"] #cw{width:100%;height:48vh;height:48dvh;min-height:220px;position:relative;overflow:hidden;touch-action:none;overscroll-behavior:contain;border:1px solid var(--line);border-radius:8px;box-sizing:border-box}
 :root[data-layout="mobile"] #cw #cv,:root[data-layout="mobile"] #cw.fit #cv{position:absolute;inset:0;width:100%!important;height:100%!important;min-width:0!important;max-width:none;touch-action:none;border:0}
 :root[data-layout="standard"] #cw{width:100%;aspect-ratio:800/440;position:relative;overflow:hidden;touch-action:none;overscroll-behavior:contain;border:1px solid var(--line);border-radius:8px;box-sizing:border-box}
 :root[data-layout="standard"] #cw #cv,:root[data-layout="standard"] #cw.fit #cv{position:absolute;inset:0;width:100%!important;height:100%!important;min-width:0!important;max-width:none;touch-action:none;border:0}
