@@ -2149,7 +2149,7 @@ function sampleRedisRandom() {
   });
   const port=rs.map((_,i)=>i===0||i===n-1?1:0), trans=[];
   edges.forEach((proto,i)=>{
-    const net=(proto==="rip"?"10.":proto==="ospf"?"172.20.":"192.0.")+(proto==="rip"?base+"."+(i+1):i+1), left=net+".1",right=net+".2";
+    const net="192.168."+(200+i), left=net+".1",right=net+".2";
     mkLink(rs[i].id,rs[i+1].id);iface(i,port[i]++,left,"255.255.255.252");iface(i+1,port[i+1]++,right,"255.255.255.252");
     trans.push({net,left,right,proto});
     if(proto!=="static"){nets[i][proto].push(net+".0");nets[i+1][proto].push(net+".0");}
@@ -2162,7 +2162,7 @@ function sampleRedisRandom() {
   });
   rs.forEach((r,i)=>{
     const rip=nets[i].rip.length>0, ospf=nets[i].ospf.length>0;
-    if(rip){cfg[i].push("router rip","version 2","no auto-summary","network 10.0.0.0","redistribute static");if(i===0||i===n-1)cfg[i].push("network "+lan[i]+".0");if(ospf)cfg[i].push("redistribute ospf");cfg[i].push("exit");}
+    if(rip){cfg[i].push("router rip","version 2","no auto-summary","redistribute static");nets[i].rip.forEach(net=>cfg[i].push("network "+net));if(i===0||i===n-1)cfg[i].push("network "+lan[i]+".0");if(ospf)cfg[i].push("redistribute ospf");cfg[i].push("exit");}
     if(ospf){cfg[i].push("router ospf 1");nets[i].ospf.forEach(net=>cfg[i].push("network "+net+" 0.0.0.3 area 0"));if(i===0||i===n-1)cfg[i].push("network "+lan[i]+".0 0.0.0.255 area 0");cfg[i].push("redistribute static subnets");if(rip)cfg[i].push("redistribute rip subnets");cfg[i].push("exit");}
     sc(r,"en;conf t;"+cfg[i].join(";")+";end");
   });
@@ -2179,15 +2179,15 @@ function sampleSou() {
     sw=addDev("l3",570,220), b=addDev("wa",660,75), c=addDev("wa",660,365);
   [[p1,a],[p2,a],[a,r1],[r1,r2],[r2,sw],[sw,b],[sw,c],[b,p3],[c,p4]].forEach(([x,y])=>mkLink(x.id,y.id));
   const ia=(i,ip)=>`int g0/${i};ip address ${ip} 255.255.255.252;no shut;`;
-  sc(r1,"en;conf t;"+ia(0,"10.1.1.1")+ia(1,"10.2.1.1")+"router rip;version 2;no auto-summary;network 10.0.0.0;redistribute connected;end");
-  sc(r2,"en;conf t;"+ia(0,"10.2.1.2")+ia(1,"172.20.1.1")+"router rip;version 2;no auto-summary;network 10.0.0.0;redistribute ospf;exit;router ospf 1;network 172.20.1.0 0.0.0.3 area 0;redistribute rip subnets;end");
-  sc(sw,"en;conf t;int g0/0;no switchport;ip address 172.20.1.2 255.255.255.252;no shut;int g0/1;switchport access vlan 10;int g0/2;switchport access vlan 20;int vlan 10;ip address 172.20.10.1 255.255.255.252;no shut;int vlan 20;ip address 172.20.20.1 255.255.255.252;no shut;router ospf 1;network 172.20.1.0 0.0.0.3 area 0;redistribute connected subnets;end");
+  sc(r1,"en;conf t;"+ia(0,"192.168.101.1")+ia(1,"192.168.102.1")+"router rip;version 2;no auto-summary;network 192.168.102.0;redistribute connected;end");
+  sc(r2,"en;conf t;"+ia(0,"192.168.102.2")+ia(1,"192.168.103.1")+"router rip;version 2;no auto-summary;network 192.168.102.0;redistribute ospf;exit;router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute rip subnets;end");
+  sc(sw,"en;conf t;int g0/0;no switchport;ip address 192.168.103.2 255.255.255.252;no shut;int g0/1;switchport access vlan 10;int g0/2;switchport access vlan 20;int vlan 10;ip address 192.168.104.1 255.255.255.252;no shut;int vlan 20;ip address 192.168.105.1 255.255.255.252;no shut;router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute connected subnets;end");
   const wan=(ip,gw,lo)=>`en;conf t;int GigaEthernet0.0;ip address ${ip}/30;no shut;ip route default ${gw};int loopback0.0;ip address ${lo}/32;exit;bridge ieee enable;bridge irb enable;`;
   const l2=(n,peer,group)=>`int l2tp${n};l2tp source loopback0.0;l2tp peer ${peer};l2tp encapsulation l2tpv3;bridge ieee ${group};no shut;exit;`;
   const ip2=(...args)=>ipsecCfg(...args).replace(/IPsec0/g,"IPsec1");
-  sc(a,wan("10.1.1.2","10.1.1.1","172.16.24.1")+ipsecCfg("10.1.1.2","172.20.10.2","172.16.24.1","172.16.24.2")+ip2("10.1.1.2","172.20.20.2","172.16.24.1","172.16.24.3")+l2(0,"172.16.24.2",1)+l2(1,"172.16.24.3",2)+"led vpn l2tp;end");
-  sc(b,wan("172.20.10.2","172.20.10.1","172.16.24.2")+ipsecCfg("172.20.10.2","10.1.1.2","172.16.24.2","172.16.24.1")+l2(0,"172.16.24.1",1)+"led vpn l2tp;end");
-  sc(c,wan("172.20.20.2","172.20.20.1","172.16.24.3")+ipsecCfg("172.20.20.2","10.1.1.2","172.16.24.3","172.16.24.1")+l2(0,"172.16.24.1",2)+"led vpn l2tp;end");
+  sc(a,wan("192.168.101.2","192.168.101.1","172.16.24.1")+ipsecCfg("192.168.101.2","192.168.104.2","172.16.24.1","172.16.24.2")+ip2("192.168.101.2","192.168.105.2","172.16.24.1","172.16.24.3")+l2(0,"172.16.24.2",1)+l2(1,"172.16.24.3",2)+"led vpn l2tp;end");
+  sc(b,wan("192.168.104.2","192.168.104.1","172.16.24.2")+ipsecCfg("192.168.104.2","192.168.101.2","172.16.24.2","172.16.24.1")+l2(0,"172.16.24.1",1)+"led vpn l2tp;end");
+  sc(c,wan("192.168.105.2","192.168.105.1","172.16.24.3")+ipsecCfg("192.168.105.2","192.168.101.2","172.16.24.3","172.16.24.1")+l2(0,"172.16.24.1",2)+"led vpn l2tp;end");
   // Separate the hub's two LAN ports into the respective bridge domains.
   a.ifs[21].vlan=901; a.ifs[22].vlan=902;
   b.ifs[21].vlan=901; c.ifs[21].vlan=902;
