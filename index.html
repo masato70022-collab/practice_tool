@@ -1579,6 +1579,11 @@ function draw() {
         const t = el("text", { x: p.x + (q.x - p.x) * 0.28 + ox, y: p.y + (q.y - p.y) * 0.28 - 3 + oy, "font-size": 10, "text-anchor": "middle", fill: sub2, style: "pointer-events:none" });
         t.textContent = IF[i].replace(/Giga(bit)?Ethernet/, "Gi");
       }
+      const f = p.ifs[i];
+      if (f && V(f.ip) && V(f.mask)) {
+        const k = p.t === "pc" ? 0.46 : 0.28, a = el("text", { x: p.x + (q.x - p.x) * k + ox, y: p.y + (q.y - p.y) * k + (p.t === "pc" ? -3 : 8) + oy, "font-size": 9, "text-anchor": "middle", fill: acc, stroke: pnl, "stroke-width": 3, "paint-order": "stroke", style: "pointer-events:none" });
+        a.textContent = f.ip + "/" + B(f.mask);
+      }
     });
   });
   {
