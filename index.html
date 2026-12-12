@@ -669,8 +669,8 @@ cmd("up", "show running-config", (r) => {
   });
   if(r.l3)say(r,routingOn(r)?"ip routing":"no ip routing");
   const order=ifOrd(r);
-  if(r.wa)order.sort((a,b)=>Number(!(a>=100&&a<116))-Number(!(b>=100&&b<116)));
-  order.forEach((i) => {
+  const isVlan=i=>i>=100&&i<200;
+  const printInterface=(i) => {
     const f = r.ifs[i];
     if (f.hw) return;
     g();
@@ -698,8 +698,10 @@ cmd("up", "show running-config", (r) => {
     for (const k in f.acl) say(r, " ip access-group " + f.acl[k] + " " + k);
     if (!f.up) say(r, " shutdown");
     else say(r, " no shutdown");
-  });
+  };
+  order.filter(i=>!isVlan(i)).forEach(printInterface);
   ipsecRun(r, g);
+  order.filter(isVlan).forEach(printInterface);
   if (r.st.length) g();
   r.st.forEach((s) => say(r, r.wa ? s.b ? `ip route ${S(s.n)}/${s.b} ${s.nh}` : `ip route default ${s.nh}` : `ip route ${S(s.n)} ${S(MK(s.b))} ${s.nh}`));
   if (r.rip) {
@@ -763,15 +765,17 @@ function mkIf(r, k, n) {
     mk(100 + n, { svi: n });
   } else return "% Invalid interface";
 }
+function ensureWaVlan(r,n){if(!r.ifs[100+n]){r.vl[n]=r.vl[n]||nv(n);r.ifs[100+n]={ip:"",mask:"",up:1,cost:"",acl:{},svi:n};}}
 function waVlanDomain(r,n){return r.ifs[100+n]?.bg?900+r.ifs[100+n].bg:n;}
 function waCarries(r,f,v){return Object.keys(f.tagVlans||{}).length?Object.keys(f.tagVlans).some(n=>waVlanDomain(r,+n)===v):carries(f,v);}
 cmd("i","vlan-type tagged * tag-id *",(r,a)=>{
   const f=cf(r),m=/^vlan(\d+)$/i.exec(a[0]),n=m?+m[1]:-1,id=+a[1];
   if(!r.wa||!f.tun)return "% L2TP interface only";
-  if(n<0||n>15||!r.ifs[100+n]||!Number.isInteger(id)||id<1||id>4094)return "% Invalid VLAN or tag-id";
+  if(n<0||n>15||!Number.isInteger(id)||id<1||id>4094)return "% Invalid VLAN or tag-id";
   if(f.bg||f.ip)return "% Remove IP address / bridge first";
   const map=f.tagVlans||(f.tagVlans={});
   if(Object.entries(map).some(([k,v])=>+k!==n&&v===id))return "% Duplicate tag-id";
+  ensureWaVlan(r,n);
   map[n]=id;
 });
 cmd("i","no vlan-type tagged *",(r,a)=>{
@@ -795,10 +799,11 @@ function syncWaPorts(r) {
 cmd("i","vlan-type port * port **",(r,a)=>{
   if(!r.wa||r.ctx!==999)return "% GigaEthernet1.0 only";
   const m=/^vlan(\d+)$/i.exec(a[0]), n=m?+m[1]:-1, ports=a.slice(1).map(Number);
-  if(n<0||n>15||!r.ifs[100+n]||!ports.length||ports.some(p=>!Number.isInteger(p)||p<1||p>4))return "% interface VLAN0-VLAN15 / port 1-4";
+  if(n<0||n>15||!ports.length||ports.some(p=>!Number.isInteger(p)||p<1||p>4))return "% interface VLAN0-VLAN15 / port 1-4";
   if(r.ifs[999].ip||r.ifs[999].bg)return "% Remove GE1.0 IP address / bridge first";
   const map=r.waVlans||(r.waVlans={});
   if(Object.entries(map).some(([k,v])=>+k!==n&&v.some(p=>ports.includes(p))))return "% Port already assigned";
+  ensureWaVlan(r,n);
   map[n]=[...new Set(ports)];syncWaPorts(r);
 });
 cmd("i","no vlan-type port *",(r,a)=>{
