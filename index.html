@@ -70,7 +70,10 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 :root[data-layout="mobile"] body{padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))}
 :root[data-layout="mobile"] #mobileNav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:50;gap:6px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line)}
 #mobileNav button{flex:1}
-:root[data-layout="mobile"][data-tab="net"] #pn,:root[data-layout="mobile"][data-tab="net"] #tools,:root[data-layout="mobile"][data-tab="cli"] #networkPane,:root[data-layout="mobile"][data-tab="tools"] #pn,:root[data-layout="mobile"][data-tab="tools"] #cw,:root[data-layout="mobile"][data-tab="tools"] #msg{display:none}
+:root[data-layout="mobile"][data-tab="net"] #pn,:root[data-layout="mobile"][data-tab="cli"] #networkPane{display:none}
+:root[data-layout="mobile"] #cw{max-height:65vh;overflow:auto;touch-action:none}
+:root[data-layout="mobile"] #cw #cv{width:var(--pinch-width,760px);min-width:0;max-width:none}
+:root[data-layout="mobile"] #cw.fit #cv{width:var(--pinch-width,100%)}
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
@@ -79,7 +82,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 <div id="linkDetail" hidden style="border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:12px;position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;box-shadow:0 6px 24px rgba(0,0,0,.35);margin:0;font-size:14px;"></div><div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで2台を順にクリックすると、ルーターは空いている Gi0/0〜0/3 から順に使います。</div></div>
 <div class="box" id="pn">機器をクリックして選択</div></div>
 
-<nav id="mobileNav" aria-label="画面切替"><button data-tab="net">構成図</button><button data-tab="cli">CLI・設定</button><button data-tab="tools">機器・サンプル</button></nav>
+<nav id="mobileNav" aria-label="画面切替"><button data-tab="net">構成図</button><button data-tab="cli">設定</button></nav>
 <script>
 /* オフライン対応: 初回に開いたあと、ホーム画面のアイコンから圏外でも起動できます */
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
@@ -1742,6 +1745,7 @@ const toolHeading=document.createElement("span");toolHeading.textContent="機器
   zb.textContent = "\u{1F50D} \u5168\u4F53\u8868\u793A";
   zb.title = "\u56F3\u306E\u62E1\u5927/\u5168\u4F53\u8868\u793A\u3092\u5207\u308A\u66FF\u3048";
   zb.onclick = () => {
+    $("cw").style.removeProperty("--pinch-width");
     const f = $("cw").classList.toggle("fit");
     zb.textContent = f ? "\u{1F50D} \u62E1\u5927\u8868\u793A" : "\u{1F50D} \u5168\u4F53\u8868\u793A";
   };
@@ -2048,12 +2052,47 @@ function down(d, e) {
   panel();
 }
 let pan = null;
+const pinchPoints=new Map();
+let pinch=null,pinchBlocked=false;
+const mobileLayout=()=>document.documentElement.dataset.layout==="mobile";
+function pinchGeometry(points){const [a,b]=Array.from(points.values());return {distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),x:(a.x+b.x)/2,y:(a.y+b.y)/2};}
+function pinchWidth(base,ratio,min){return Math.max(min,Math.min(Math.max(min,3200),base*ratio));}
+cv.addEventListener("pointerdown",e=>{
+ if(!mobileLayout()||e.pointerType!=="touch")return;
+ pinchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pinchPoints.size>=2){
+  e.preventDefault();e.stopImmediatePropagation();drag=null;pan=null;pinchBlocked=true;
+  try{cv.setPointerCapture(e.pointerId);}catch(_){}
+  if(pinchPoints.size===2){const g=pinchGeometry(pinchPoints),rect=cv.getBoundingClientRect();pinch={...g,width:rect.width,fx:(g.x-rect.left)/rect.width,fy:(g.y-rect.top)/rect.height};}
+ }
+},true);
+cv.addEventListener("pointermove",e=>{
+ if(!pinchPoints.has(e.pointerId))return;
+ pinchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(!pinchBlocked)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(!pinch||pinchPoints.size<2)return;
+ const g=pinchGeometry(pinchPoints),cw=$("cw"),width=pinchWidth(pinch.width,g.distance/pinch.distance,cw.clientWidth);
+ cw.style.setProperty("--pinch-width",width+"px");
+ const rect=cv.getBoundingClientRect();
+ cw.scrollLeft+=rect.left+pinch.fx*rect.width-g.x;
+ cw.scrollTop+=rect.top+pinch.fy*rect.height-g.y;
+},true);
+function endPinch(e){
+ if(!pinchPoints.has(e.pointerId))return;
+ pinchPoints.delete(e.pointerId);
+ if(pinchBlocked){e.stopImmediatePropagation();drag=null;pan=null;pinch=null;if(!pinchPoints.size)pinchBlocked=false;}
+}
+window.addEventListener("pointerup",endPinch,true);
+window.addEventListener("pointercancel",endPinch,true);
+window.addEventListener("blur",()=>{pinchPoints.clear();pinch=null;pinchBlocked=false;});
+
 cv.addEventListener("touchmove", (e) => {
   if (drag || pan) e.preventDefault();
 }, { passive: false });
 cv.addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse") return;
-  pan = { x: e.clientX, y: e.clientY, sl: $("cw").scrollLeft, sy: scrollY };
+  pan = { x: e.clientX, y: e.clientY, sl: $("cw").scrollLeft, st:$("cw").scrollTop, sy: scrollY };
   try {
     cv.setPointerCapture(e.pointerId);
   } catch (_) {
@@ -2062,7 +2101,7 @@ cv.addEventListener("pointerdown", (e) => {
 cv.addEventListener("pointermove", (e) => {
   if (pan && !drag) {
     $("cw").scrollLeft = pan.sl - (e.clientX - pan.x);
-    scrollTo(scrollX, pan.sy - (e.clientY - pan.y));
+    if(mobileLayout()){$("cw").scrollTop=pan.st-(e.clientY-pan.y);}else scrollTo(scrollX, pan.sy - (e.clientY - pan.y));
     return;
   }
   if (!drag) return;
@@ -2586,7 +2625,7 @@ function setLayoutTab(tab){
 function setupLayoutPicker(){
  const root=document.documentElement,picker=$("layoutMode"),key="practice_tool.layout.v2";
  let value="standard";try{const v=localStorage.getItem(key);if(["standard","pc","mobile"].includes(v))value=v;}catch(e){}
- const apply=v=>{root.dataset.layout=v;picker.value=v;setLayoutTab("net");};
+ const apply=v=>{root.dataset.layout=v;picker.value=v;$("cw").style.removeProperty("--pinch-width");setLayoutTab("net");};
  apply(value);
  picker.onchange=()=>{apply(picker.value);try{localStorage.setItem(key,picker.value);}catch(e){}};
  document.querySelectorAll("#mobileNav button").forEach(b=>b.onclick=()=>setLayoutTab(b.dataset.tab));
