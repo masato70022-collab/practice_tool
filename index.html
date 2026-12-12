@@ -1195,8 +1195,7 @@ cmd("c", "interface vlan *", (r, a) => {
   r.mode = "i";
 });
 cmd("c", "no interface vlan *", (r, a) => {
-  delete r.ifs[100 + +a[0]];
-  if(r.wa && r.waVlans){delete r.waVlans[+a[0]];syncWaPorts(r);}
+  return removeVirtual(r,"vlan",+a[0]);
 });
 const HM = ["hmac-sha1", "hmac-sha2-256", "hmac-sha2-384", "hmac-sha2-512", "hmac-md5"], ENC = ["aes128-cbc", "aes192-cbc", "aes256-cbc", "3des-cbc", "des-cbc"], mkObj = (r, k, n, init, m) => {
   if (!r.wa) return "% IPsec\u306FVPN\u30B7\u30EA\u30FC\u30BA\u306E\u307F";
@@ -1404,6 +1403,52 @@ cmd("i", "switchport trunk allowed vlan **", (r, a) => {
   });
   f.allow = add && f.allow ? [.../* @__PURE__ */ new Set([...f.allow, ...L])] : L;
 });
+
+/* Explicit negation handlers: reset only the selected configuration. */
+function neg(m,p,fn){cmd(m,"no "+p,fn);cmd(m,"no "+p+" **",fn);}
+neg("i","ip address",r=>{cf(r).ip="";cf(r).mask="";});
+neg("i","ip ospf cost",r=>{cf(r).cost="";});
+neg("i","ip tcp adjust-mss",r=>{delete cf(r).mss;});
+neg("i","ipsec map",r=>{delete cf(r).map;});
+neg("i","description",r=>{delete cf(r).description;});
+neg("i","switchport mode",r=>{cf(r).mode="access";});
+neg("i","switchport access vlan",r=>{cf(r).vlan=1;});
+neg("i","switchport trunk allowed vlan",r=>{cf(r).allow=null;});
+for(const w of ["l2tp","tunnel"]){
+  neg("i",w+" source",r=>{delete cf(r).tsrc;delete cf(r).tsrcIx;});
+  neg("i",w+" destination",r=>{delete cf(r).tdst;});
+  neg("i",w+" key",r=>{delete cf(r).key;});
+}
+neg("i","l2tp peer",r=>{delete cf(r).tdst;});
+neg("i","l2tp encapsulation",r=>{delete cf(r).enc;});
+neg("i","encapsulation",r=>{delete cf(r).enc;});
+neg("ro","default-information originate",r=>{RP(r).def=0;});
+neg("ro","router-id",r=>{delete RP(r).rid;});
+neg("r","version",r=>{r.rip.ver=1;});
+neg("r","default-metric",r=>{r.rip.dm=1;});
+cmd("ro","no passive-interface *",(r,a)=>{const i=ifIdx(a[0]);if(i<0)return "% Invalid interface";RP(r).pas=RP(r).pas.filter(x=>x!==IF[i]);});
+cmd("o","no network * area *",(r,a)=>{const p=pfx(a[0]);if(!p||!V(p[0]))return "% Invalid network";r.ospf.nets=r.ospf.nets.filter(x=>!(x.n===I(p[0])&&x.w===(~I(p[1])>>>0)&&String(x.a)===a[1]));});
+neg("v","name",r=>{r.vl[r.ctx]=r.ctx===1?"default":nv(r.ctx);});
+neg("c","hostname",r=>{r.name=(r.wa?"VPN":r.l3?"L3SW":r.t==="sw"?"SW":"R")+r.id;});
+neg("c","bridge irb enable",()=>{});
+cmd("c","no bridge * route ip",()=>{});
+cmd("c","no access-list * **",(r,a)=>{const list=r.acls[a[0]];if(!list)return;const raw="access-list "+a.join(" ");r.acls[a[0]]=list.filter(x=>x.raw!==raw);if(!r.acls[a[0]].length)delete r.acls[a[0]];});
+function removeVirtual(r,k,n){
+  k=k.toLowerCase();const i=k==="vlan"?100+n:k==="bvi"?1000+n:k==="l2tp"?50+n:k==="ipsec"?70+n:(r.wa?3000:2000)+n;
+  const f=r.ifs[i];if(!f||!(k==="vlan"?f.svi===n:k==="bvi"?f.svi===900+n:k==="l2tp"?f.tun:k==="ipsec"?f.ipn===n:f.lo))return "% Invalid virtual interface";
+  if(k==="vlan"&&r.wa){if(r.waVlans)delete r.waVlans[n];r.ifs.forEach(g=>{if(g.tagVlans)delete g.tagVlans[n];});}
+  delete r.ifs[i];if(r.wa&&k==="vlan")syncWaPorts(r);
+}
+cmd("c","no interface *",(r,a)=>{const m=/^(loopback|lo|bvi|vlan|l2tp|ipsec)(?:0\.)?(\d+)$/i.exec(a[0]);if(!m)return "% Only virtual interfaces can be removed";return removeVirtual(r,m[1],+m[2]);});
+cmd("c","no interface * *",(r,a)=>{if(!/^(loopback|lo|bvi|vlan|l2tp|ipsec)$/i.test(a[0])||!/^(?:0\.)?\d+$/.test(a[1]))return "% Invalid virtual interface";return removeVirtual(r,a[0],+a[1].replace(/^0\./,""));});
+for(const [m,p,k,fields] of [
+ ["a","encryption-algorithm","ikeProp",["enc"]],["a","authentication-algorithm","ikeProp",["auth"]],["a","lifetime","ikeProp",["life"]],
+ ["d","lifetime","ipsProp",["life"]],["d","protocol esp","ipsProp",["proto","enc","auth"]],
+ ["b","mode","ikePol",["mode"]],["b","local-id","ikePol",["lid"]],["b","remote-id","ikePol",["rid"]],["b","proposal","ikePol",["prop"]],["b","pre-shared-key","ikePol",["psk"]],
+ ["e","local-id","ipsPol",["lid"]],["e","remote-id","ipsPol",["rid"]],["e","proposal","ipsPol",["prop"]],
+ ["f","mode","ipsProf",["mode"]],["f","ipsec policy","ipsProf",["ipol"]],["f","ike policy","ipsProf",["ike"]],["f","peer","ipsProf",["peer"]]
+])neg(m,p,r=>{const x=cur(r,k);if(!x)return "% Object not configured";fields.forEach(key=>x[key]="");});
+
 cmd("up", "show vlan brief", (r) => {
   say(r, "VLAN Name                 Ports");
   Object.keys(r.vl).sort((a, b) => a - b).forEach((v) => say(r, String(v).padEnd(5) + r.vl[v].padEnd(20) + r.ifs.map((f, i) => f.sw && i < 100 && pm(f) === "access" && pv(f) == v ? IF[i] : "").filter(Boolean).join(", ")));
