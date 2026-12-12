@@ -639,7 +639,6 @@ cmd("up", "show running-config", (r) => {
     g();
     say(r, "bridge ieee enable");
   }
-  ipsecRun(r, g);
   Object.keys(r.vl || {}).forEach((v) => {
     if (v != 1) {
       g();
@@ -673,6 +672,7 @@ cmd("up", "show running-config", (r) => {
     if (!f.up) say(r, " shutdown");
     else if (r.wa) say(r, " no shutdown");
   });
+  ipsecRun(r, g);
   if (r.st.length) g();
   r.st.forEach((s) => say(r, r.wa ? s.b ? `ip route ${S(s.n)}/${s.b} ${s.nh}` : `ip route default ${s.nh}` : `ip route ${S(s.n)} ${S(MK(s.b))} ${s.nh}`));
   if (r.rip) {
