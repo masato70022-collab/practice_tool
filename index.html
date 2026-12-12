@@ -1915,9 +1915,10 @@ function sampleRouter(q) {
     return d;
   }, p1 = P(80, 205, "192.168.1.10", "192.168.1.1"), r1 = addDev("rt", 280, 205), r2 = addDev("rt", 520, 205), p2 = P(720, 205, "192.168.2.10", "192.168.2.1");
   [[p1, r1], [r1, r2], [r2, p2]].forEach(([a, b]) => mkLink(a.id, b.id));
-  const ospf = "router ospf 1;network 192.168.0.0 0.0.255.255 area 0;end";
-  sc(r1, "en;conf t;int g0/0;ip address 192.168.1.1 255.255.255.0;no shut;int g0/1;ip address 192.168.12.1 255.255.255.252;no shut;" + ospf);
-  sc(r2, "en;conf t;int g0/0;ip address 192.168.12.2 255.255.255.252;no shut;int g0/1;ip address 192.168.2.1 255.255.255.0;no shut;" + ospf);
+  const rip = "router rip;version 2;no auto-summary;network 192.168.1.0;network 192.168.12.0;end";
+  const rip2 = "router rip;version 2;no auto-summary;network 192.168.12.0;network 192.168.2.0;end";
+  sc(r1, "en;conf t;int g0/0;ip address 192.168.1.1 255.255.255.0;no shut;int g0/1;ip address 192.168.12.1 255.255.255.252;no shut;" + rip);
+  sc(r2, "en;conf t;int g0/0;ip address 192.168.12.2 255.255.255.252;no shut;int g0/1;ip address 192.168.2.1 255.255.255.0;no shut;" + rip2);
   sel = r1.id;
   if (!q) {
     draw();
