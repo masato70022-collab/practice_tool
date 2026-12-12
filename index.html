@@ -2404,7 +2404,7 @@ function sampleSou() {
   const ia=(i,ip)=>`int g0/${i};ip address ${ip} 255.255.255.252;no shut;`;
   sc(r1,"en;conf t;"+ia(0,"192.168.101.1")+ia(1,"192.168.102.1")+"router rip;version 2;no auto-summary;network 192.168.102.0;redistribute connected;end");
   sc(r2,"en;conf t;"+ia(0,"192.168.102.2")+ia(1,"192.168.103.1")+"router rip;version 2;no auto-summary;network 192.168.102.0;redistribute ospf 1 metric 1;exit;router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute rip subnets;end");
-  sc(sw,"en;conf t;int g0/0;no switchport;ip address 192.168.103.2 255.255.255.252;no shut;int g0/1;switchport access vlan 10;int g0/2;switchport access vlan 20;int vlan 10;ip address 192.168.104.1 255.255.255.252;no shut;int vlan 20;ip address 192.168.105.1 255.255.255.252;no shut;router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute connected subnets;end");
+  sc(sw,"en;conf t;ip routing;int g0/0;no switchport;ip address 192.168.103.2 255.255.255.252;no shut;int g0/1;no switchport;ip address 192.168.104.1 255.255.255.252;no shut;int g0/2;no switchport;ip address 192.168.105.1 255.255.255.252;no shut;router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute connected subnets;end");
   const wan=(ip,gw,lo)=>`en;conf t;int GigaEthernet0.0;ip address ${ip}/30;no shut;ip route default ${gw};int loopback0.0;ip address ${lo}/32;exit;bridge ieee enable;bridge irb enable;`;
   const l2=(n,peer,group)=>`int l2tp${n};l2tp source loopback0.0;l2tp peer ${peer};l2tp encapsulation l2tpv3;bridge ieee ${group};no shut;exit;`;
   const ip2=(...args)=>ipsecCfg(...args).replace(/IPsec0/g,"IPsec1");
