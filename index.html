@@ -1504,7 +1504,7 @@ cmds.forEach((c) => {
     };
   }
 });
-function run(d, t) {
+function run(d, t, display) {
   cfgV++;
   const ms = [d.mode];
   if ("iorvabdef".includes(d.mode)) ms.push("c");
@@ -1525,13 +1525,37 @@ function run(d, t) {
     if (e) say(d, e);
     return;
   }
-  say(d, "% Invalid input detected (? \u3067\u30B3\u30DE\u30F3\u30C9\u4E00\u89A7)");
+  let best=-1, offset=0, incomplete=false;
+  for(const [mm,pattern] of cmds){
+    if(!ms.some(m=>mm.includes(m)))continue;
+    let k=0;
+    while(k<pattern.length&&k<t.length){
+      const word=pattern[k], input=t[k].toLowerCase();
+      if(word==="**"){k=t.length;break;}
+      if(word==="*"||word.startsWith(input)){k++;continue;}
+      break;
+    }
+    if(k===t.length&&k<pattern.length&&pattern[k]!=="**"){incomplete=true;continue;}
+    let common=0;
+    const word=pattern[k], input=t[k]?.toLowerCase();
+    if(word&&input&&word[0]!=="*")while(common<input.length&&common<word.length&&input[common]===word[common])common++;
+    if(k>best||(k===best&&common>offset)){best=k;offset=common;}
+  }
+  if(incomplete){say(d,"% Incomplete command.");return;}
+  if(display){
+    const pos=display.positions[Math.max(0,best)]??display.end;
+    say(d," ".repeat(display.prefix+Math.min(display.end,pos+offset))+"^");
+  }
+  say(d,"% Invalid input detected at '^' marker.");
 }
 function exec(d, line) {
+  const prefix=prompt(d).length+1, raw=line;
   say(d, prompt(d) + " " + line);
   line = line.trim();
   if (!line) return;
-  const t = line.replace(/\bg\w*\s+(?=\d[\/.]\d)/ig, "g").split(/\s+/);
+  const parts=Array.from(raw.matchAll(/\bg\w*\s+\d[\/.]\d|\S+/ig));
+  const t=parts.map(m=>m[0].replace(/\bg\w*\s+(?=\d[\/.]\d)/ig,"g"));
+  const display={prefix,positions:parts.map(m=>m.index),end:raw.length};
   if (t[t.length - 1] === "?") {
     cmds.filter((c) => c[0].includes(d.mode)).forEach((c) => say(d, "  " + c[1].map((x) => x[0] === "*" ? "<" + (x === "**" ? "args" : "arg") + ">" : x).join(" ")));
     return;
@@ -1539,11 +1563,11 @@ function exec(d, line) {
   if (t[0] === "do" && "ciorvabdef".includes(d.mode)) {
     const m = d.mode;
     d.mode = "p";
-    run(d, t.slice(1));
+    run(d, t.slice(1), {...display,positions:display.positions.slice(1)});
     d.mode = m;
     return;
   }
-  run(d, t);
+  run(d, t, display);
 }
 function pcx(d, v) {
   say(d, d.name + "> " + v);
