@@ -1463,7 +1463,7 @@ const tb = $("tools");
   lb.textContent = "\u30B5\u30F3\u30D7\u30EB";
   lb.style.cssText = "align-self:center;font-size:12px;color:var(--sub);margin-right:2px";
   tb.appendChild(lb);
-  [["\u30EB\u30FC\u30BF\u30FC", sampleRouter], ["L3\u30B9\u30A4\u30C3\u30C1", sampleL3], ["IPsec VPN", sampleVpn], ["L2TP VPN", sampleL2tp], ["\u58EB", sampleShi], ["\u30E9\u30F3\u30C0\u30E0", randNet]].forEach(([l, f]) => {
+  [["\u30EB\u30FC\u30BF\u30FC", sampleRouter], ["L3\u30B9\u30A4\u30C3\u30C1", sampleL3], ["IPsec VPN", sampleVpn], ["L2TP VPN", sampleL2tp], ["\u58EB", sampleShi], ["曹", sampleSou], ["\u30E9\u30F3\u30C0\u30E0", randNet]].forEach(([l, f]) => {
     const b = document.createElement("button");
     b.textContent = l;
     b.dataset.m = "s_" + l;
@@ -2126,6 +2126,32 @@ function sampleL2tp() {
 function ipsecCfg(wan, peerWan, lo, peerLo, psk) {
   return `ike proposal WEB_IKE_Proposal_IPsec0;encryption-algorithm aes256-cbc;authentication-algorithm hmac-sha2-256;lifetime 300;exit;ike policy WEB_IKE_Policy_IPsec0;mode aggressive;local-id address ${wan};remote-id address ${peerWan};proposal WEB_IKE_Proposal_IPsec0;pre-shared-key plain ${psk || "3sig"};exit;ipsec proposal WEB_IPsec_Proposal_IPsec0;protocol esp enc-algo aes256-cbc auth-algo hmac-sha2-256;lifetime 300;exit;ipsec policy WEB_IPsec_Policy_IPsec0;proposal WEB_IPsec_Proposal_IPsec0;local-id ${lo}/32;remote-id ${peerLo}/32;no rekey enable;exit;ipsec profile WEB_IPsec_Profile_IPsec0;mode tunnel;ipsec policy WEB_IPsec_Policy_IPsec0;ike policy WEB_IKE_Policy_IPsec0;peer ${peerWan};exit;interface IPsec0;ip address unnumbered;ip tcp adjust-mss auto;ipsec map WEB_IPsec_Profile_IPsec0;no shutdown;exit;`;
 }
+
+function sampleSou() {
+  devs = []; links = []; nid = 1; mode = "sel"; lf = null;
+  const P = (x,y,ip) => { const d=addDev("pc",x,y); d.ifs[0].ip=ip; d.ifs[0].mask="255.255.255.0"; d.gw=""; return d; };
+  const p1=P(55,75,"192.168.10.11"), p2=P(55,365,"192.168.20.11"),
+    p3=P(745,75,"192.168.10.12"), p4=P(745,365,"192.168.20.12"),
+    a=addDev("wa",165,220), r1=addDev("rt",300,220), r2=addDev("rt",430,220),
+    sw=addDev("l3",570,220), b=addDev("wa",660,75), c=addDev("wa",660,365);
+  [[p1,a],[p2,a],[a,r1],[r1,r2],[r2,sw],[sw,b],[sw,c],[b,p3],[c,p4]].forEach(([x,y])=>mkLink(x.id,y.id));
+  const ia=(i,ip)=>`int g0/${i};ip address ${ip} 255.255.255.252;no shut;`;
+  sc(r1,"en;conf t;"+ia(0,"10.1.1.1")+ia(1,"10.2.1.1")+"router rip;version 2;no auto-summary;network 10.0.0.0;redistribute connected;end");
+  sc(r2,"en;conf t;"+ia(0,"10.2.1.2")+ia(1,"172.20.1.1")+"router rip;version 2;no auto-summary;network 10.0.0.0;redistribute ospf;exit;router ospf 1;network 172.20.1.0 0.0.0.3 area 0;redistribute rip subnets;end");
+  sc(sw,"en;conf t;int g0/0;no switchport;ip address 172.20.1.2 255.255.255.252;no shut;int g0/1;switchport access vlan 10;int g0/2;switchport access vlan 20;int vlan 10;ip address 172.20.10.1 255.255.255.252;no shut;int vlan 20;ip address 172.20.20.1 255.255.255.252;no shut;router ospf 1;network 172.20.1.0 0.0.0.3 area 0;redistribute connected subnets;end");
+  const wan=(ip,gw,lo)=>`en;conf t;int GigaEthernet0.0;ip address ${ip}/30;no shut;ip route default ${gw};int loopback0.0;ip address ${lo}/32;exit;bridge ieee enable;bridge irb enable;`;
+  const l2=(n,peer,group)=>`int l2tp${n};l2tp source loopback0.0;l2tp peer ${peer};l2tp encapsulation l2tpv3;bridge ieee ${group};no shut;exit;`;
+  const ip2=(...args)=>ipsecCfg(...args).replace(/IPsec0/g,"IPsec1");
+  sc(a,wan("10.1.1.2","10.1.1.1","172.16.24.1")+ipsecCfg("10.1.1.2","172.20.10.2","172.16.24.1","172.16.24.2")+ip2("10.1.1.2","172.20.20.2","172.16.24.1","172.16.24.3")+l2(0,"172.16.24.2",1)+l2(1,"172.16.24.3",2)+"led vpn l2tp;end");
+  sc(b,wan("172.20.10.2","172.20.10.1","172.16.24.2")+ipsecCfg("172.20.10.2","10.1.1.2","172.16.24.2","172.16.24.1")+l2(0,"172.16.24.1",1)+"led vpn l2tp;end");
+  sc(c,wan("172.20.20.2","172.20.20.1","172.16.24.3")+ipsecCfg("172.20.20.2","10.1.1.2","172.16.24.3","172.16.24.1")+l2(0,"172.16.24.1",2)+"led vpn l2tp;end");
+  // Separate the hub's two LAN ports into the respective bridge domains.
+  a.ifs[21].vlan=901; a.ifs[22].vlan=902;
+  b.ifs[21].vlan=901; c.ifs[21].vlan=902;
+  sel=a.id; draw(); panel();
+  $("msg").textContent="曹サンプル: RIP / OSPF / VLAN / L2TP over IPsec（一対多）。PC1↔PC3、PC2↔PC4で疎通を確認。";
+}
+
 function sampleVpn() {
   devs = [];
   links = [];
