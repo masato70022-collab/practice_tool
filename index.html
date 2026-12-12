@@ -1463,7 +1463,7 @@ const tb = $("tools");
   lb.textContent = "\u30B5\u30F3\u30D7\u30EB";
   lb.style.cssText = "align-self:center;font-size:12px;color:var(--sub);margin-right:2px";
   tb.appendChild(lb);
-  [["\u30EB\u30FC\u30BF\u30FC", sampleRouter], ["L3\u30B9\u30A4\u30C3\u30C1", sampleL3], ["IPsec VPN", sampleVpn], ["L2TP VPN", sampleL2tp], ["\u58EB", sampleShi], ["曹", sampleSou], ["\u30E9\u30F3\u30C0\u30E0", randNet]].forEach(([l, f]) => {
+  [["\u30EB\u30FC\u30BF\u30FC", sampleRouter], ["L3\u30B9\u30A4\u30C3\u30C1", sampleL3], ["IPsec VPN", sampleVpn], ["L2TP VPN", sampleL2tp], ["\u58EB", sampleShi], ["曹", sampleSou], ["再配送ランダム", sampleRedisRandom], ["\u30E9\u30F3\u30C0\u30E0", randNet]].forEach(([l, f]) => {
     const b = document.createElement("button");
     b.textContent = l;
     b.dataset.m = "s_" + l;
@@ -2125,6 +2125,47 @@ function sampleL2tp() {
 }
 function ipsecCfg(wan, peerWan, lo, peerLo, psk) {
   return `ike proposal WEB_IKE_Proposal_IPsec0;encryption-algorithm aes256-cbc;authentication-algorithm hmac-sha2-256;lifetime 300;exit;ike policy WEB_IKE_Policy_IPsec0;mode aggressive;local-id address ${wan};remote-id address ${peerWan};proposal WEB_IKE_Proposal_IPsec0;pre-shared-key plain ${psk || "3sig"};exit;ipsec proposal WEB_IPsec_Proposal_IPsec0;protocol esp enc-algo aes256-cbc auth-algo hmac-sha2-256;lifetime 300;exit;ipsec policy WEB_IPsec_Policy_IPsec0;proposal WEB_IPsec_Proposal_IPsec0;local-id ${lo}/32;remote-id ${peerLo}/32;no rekey enable;exit;ipsec profile WEB_IPsec_Profile_IPsec0;mode tunnel;ipsec policy WEB_IPsec_Policy_IPsec0;ike policy WEB_IKE_Policy_IPsec0;peer ${peerWan};exit;interface IPsec0;ip address unnumbered;ip tcp adjust-mss auto;ipsec map WEB_IPsec_Profile_IPsec0;no shutdown;exit;`;
+}
+
+
+function sampleRedisRandom() {
+  devs=[]; links=[]; nid=1; mode="sel"; lf=null;
+  const n=4+Math.floor(Math.random()*3);
+  const protocols=["static","rip","ospf"];
+  for(let i=2;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [protocols[i],protocols[j]]=[protocols[j],protocols[i]];}
+  const edges=protocols.slice();
+  while(edges.length<n-1){const j=Math.floor(Math.random()*edges.length);edges.splice(j,0,edges[j]);}
+  const base=20+Math.floor(Math.random()*150);
+  const rs=Array.from({length:n},(_,i)=>addDev("rt",90+i*620/(n-1),220+(i%2?1:-1)*(25+Math.random()*45)));
+  const cfg=rs.map(()=>[]), nets=rs.map(()=>({rip:[],ospf:[]}));
+  const iface=(i,port,ip,mask)=>cfg[i].push("int g0/"+port,"ip address "+ip+" "+mask,"no shut","exit");
+  const lan=rs.map((_,i)=>"192.168."+(base+i));
+  const pcs=[];
+  rs.forEach((r,i)=>{
+    const p=addDev("pc",r.x,i%2?385:55); p.ifs[0].ip=lan[i]+".10";p.ifs[0].mask="255.255.255.0";p.gw=lan[i]+".1";pcs.push(p);
+    mkLink(r.id,p.id);iface(i,0,lan[i]+".1","255.255.255.0");
+  });
+  const port=rs.map(()=>1), trans=[];
+  edges.forEach((proto,i)=>{
+    const net=(proto==="rip"?"10.":proto==="ospf"?"172.20.":"192.0.")+(proto==="rip"?base+"."+(i+1):i+1), left=net+".1",right=net+".2";
+    mkLink(rs[i].id,rs[i+1].id);iface(i,port[i]++,left,"255.255.255.252");iface(i+1,port[i+1]++,right,"255.255.255.252");
+    trans.push({net,left,right,proto});
+    if(proto!=="static"){nets[i][proto].push(net+".0");nets[i+1][proto].push(net+".0");}
+  });
+  // Static segments use explicit routes across their adjacent next hop.
+  trans.forEach((e,i)=>{
+    if(e.proto!=="static")return;
+    for(let j=i+1;j<n;j++)cfg[i].push("ip route "+lan[j]+".0 255.255.255.0 "+e.right);
+    for(let j=0;j<=i;j++)cfg[i+1].push("ip route "+lan[j]+".0 255.255.255.0 "+e.left);
+  });
+  rs.forEach((r,i)=>{
+    const rip=nets[i].rip.length>0, ospf=nets[i].ospf.length>0;
+    if(rip){cfg[i].push("router rip","version 2","no auto-summary","network 10.0.0.0","network "+lan[i]+".0","redistribute static");if(ospf)cfg[i].push("redistribute ospf");cfg[i].push("exit");}
+    if(ospf){cfg[i].push("router ospf 1");nets[i].ospf.forEach(net=>cfg[i].push("network "+net+" 0.0.0.3 area 0"));cfg[i].push("network "+lan[i]+".0 0.0.0.255 area 0","redistribute static subnets");if(rip)cfg[i].push("redistribute rip subnets");cfg[i].push("exit");}
+    sc(r,"en;conf t;"+cfg[i].join(";")+";end");
+  });
+  sel=rs[0].id;draw();panel();
+  $("msg").textContent="再配送ランダム: "+n+"台のルーター / "+n+"台のPC ｜ "+edges.map(x=>x.toUpperCase()).join(" → ")+" ｜ PC間のPingで確認。";
 }
 
 function sampleSou() {
