@@ -324,7 +324,7 @@ function tables() {
       cn(r).forEach((c) => {
         if (rc(r, c.f)) put(c, 0);
       });
-      r.rip.redis.forEach((x) => src(r, x.s).forEach((e) => put(e, x.m)));
+      r.rip.redis.forEach(x=>{if(!redActive(r,x))return;const m=x.m??r.rip.dm??(r.wa||x.s==="connected"||x.s==="static"?1:null);if(m!=null&&m<16)src(r,x.s).forEach(e=>put(e,Math.max(0,m-1)));});
       if (r.rip.def) put({ n: 0, b: 0 }, 1);
     });
     const A = rts.filter((r) => r.rip).flatMap((r) => adj(r, rc, "rip"));
@@ -380,7 +380,8 @@ function tables() {
           if (oc(x, c.f)) add(c, 1, dist[x.id] + (+c.f.cost || 1), 0, f);
         });
         x.ospf.redis.forEach((rd) => src(x, rd.s).forEach((e) => {
-          if (!(rd.s === "connected" && oc(x, x.ifs[e.oi]))) add(e, rd.ty === 1 ? 2 : 3, rd.ty === 1 ? rd.m + dist[x.id] : rd.m, dist[x.id], f);
+          if(!redActive(x,rd)||(!x.wa&&rd.subnets===false&&e.b!==cb(e.n)))return;
+          const m=rd.m??20;if (!(rd.s === "connected" && oc(x, x.ifs[e.oi]))) add(e, rd.ty === 1 ? 2 : 3, rd.ty === 1 ? m + dist[x.id] : m, dist[x.id], f);
         }));
         if (x.ospf.def && (x.ospf.def === 2 || P(x).some((e) => !e.b))) add({ n: 0, b: 0 }, 3, 1, dist[x.id], f);
       });
@@ -693,7 +694,8 @@ cmd("up", "show running-config", (r) => {
     if (r.rip.ver === 2) say(r, " version 2");
     if (r.rip.noauto) say(r, " no auto-summary");
     r.rip.nets.forEach((x) => say(r, " network " + x + (r.wa ? "/" + clen(x) : "")));
-    r.rip.redis.forEach((x) => say(r, " redistribute " + x.s + " metric " + x.m));
+    if(r.rip.dm!=null)say(r," default-metric "+r.rip.dm);
+    r.rip.redis.forEach(x=>say(r,redLine(r,x,false)));
     if (r.rip.def) say(r, " default-information originate");
     r.rip.pas.forEach((x) => say(r, " passive-interface " + x));
   }
@@ -701,7 +703,7 @@ cmd("up", "show running-config", (r) => {
     g();
     say(r, "router ospf " + r.ospf.pid);
     r.ospf.nets.forEach((s) => say(r, r.wa ? ` network ${S(s.n)}/${B(S(~s.w >>> 0))} area ${s.a}` : ` network ${S(s.n)} ${S(s.w)} area ${s.a}`));
-    r.ospf.redis.forEach((x) => say(r, " redistribute " + x.s + " metric " + x.m + " metric-type " + (x.ty || 2) + " subnets"));
+    r.ospf.redis.forEach(x=>say(r,redLine(r,x,true)));
     if (r.ospf.def) say(r, " default-information originate" + (r.ospf.def === 2 ? " always" : ""));
     r.ospf.pas.forEach((x) => say(r, " passive-interface " + x));
   }
@@ -1132,16 +1134,30 @@ cmd("o", "network * * area *", (r, a) => {
 cmd("o", "no network * * area *", (r, a) => {
   r.ospf.nets = r.ospf.nets.filter((s) => !(s.n === I(a[0]) && s.w === I(a[1])));
 });
-cmd("ro", "redistribute **", (r, a) => {
-  const s = ["static", "connected", "rip", "ospf"].find((x) => x.startsWith((a[0] || "?").toLowerCase()));
-  if (!s) return "% static|connected|rip|ospf";
-  const k = a.indexOf("metric"), t = a.indexOf("metric-type"), m = k >= 0 ? +a[k + 1] : r.mode === "r" ? r.rip.dm || 1 : 20, P = RP(r);
-  P.redis = P.redis.filter((x) => x.s !== s);
-  P.redis.push({ s, m, ty: t >= 0 && a[t + 1] === "1" ? 1 : 2 });
+function redLine(r,x,ospf){
+  return " redistribute "+x.s+(x.pid?" "+x.pid:"")+(x.m!=null?" metric "+x.m:"")+(ospf?" metric-type "+(x.ty||2)+(x.subnets!==false?" subnets":""):"");
+}
+function redActive(r,x){return x.s!=="ospf"||!x.pid||String(r.ospf?.pid)===String(x.pid);}
+cmd("ro", "redistribute **", (r,a)=>{
+  const s=["static","connected","rip","ospf"].find(x=>x.startsWith((a[0]||"?").toLowerCase())), ospf=r.mode==="o";
+  if(!s||s===(ospf?"ospf":"rip"))return "% Invalid redistribution source";
+  let i=1,pid=null,m=null,ty=2,subnets=false;
+  if(s==="ospf"&&/^\d+$/.test(a[i]||"")){pid=String(+a[i++]);if(+pid<1||+pid>65535)return "% Invalid OSPF process ID";}
+  if(s==="ospf"&&!r.wa&&!pid)return "% Incomplete command: OSPF process ID required";
+  if(pid&&r.ospf&&String(r.ospf.pid)!==pid)return "% OSPF process ID mismatch";
+  const seen=new Set();
+  while(i<a.length){
+    const k=a[i++];if(seen.has(k))return "% Duplicate option";seen.add(k);
+    if(k==="metric"){const v=a[i++];if(!/^\d+$/.test(v||"")||+v>(ospf?16777214:16))return "% Invalid metric";m=+v;}
+    else if(k==="metric-type"&&ospf){const v=a[i++];if(v!=="1"&&v!=="2")return "% Invalid metric-type";ty=+v;}
+    else if(k==="subnets"&&ospf)subnets=true;
+    else return "% Invalid redistribution option";
+  }
+  const P=RP(r);P.redis=P.redis.filter(x=>x.s!==s);P.redis.push({s,pid,m,ty,subnets:r.wa?true:subnets});
 });
-cmd("ro", "no redistribute **", (r, a) => {
-  const P = RP(r);
-  P.redis = P.redis.filter((x) => !x.s.startsWith(a[0] || "?"));
+cmd("ro","no redistribute **",(r,a)=>{
+  const P=RP(r),s=a[0];if(!s)return "% Incomplete command";
+  P.redis=P.redis.filter(x=>!(x.s===s&&(s!=="ospf"||!/^\d+$/.test(a[1]||"")||!x.pid||String(x.pid)===String(+a[1]))));
 });
 cmd("ro", "default-information originate **", (r, a) => {
   RP(r).def = a.includes("always") ? 2 : 1;
@@ -1164,7 +1180,8 @@ cmd("r", "auto-summary", (r) => {
   r.rip.noauto = 0;
 });
 cmd("r", "default-metric *", (r, a) => {
-  r.rip.dm = +a[0] || 1;
+  if(!/^\d+$/.test(a[0])||+a[0]>16)return "% Invalid metric (0-16)";
+  r.rip.dm = +a[0];
 });
 cmd("c", "ip routing", () => {
 });
@@ -1425,7 +1442,7 @@ neg("i","encapsulation",r=>{delete cf(r).enc;});
 neg("ro","default-information originate",r=>{RP(r).def=0;});
 neg("ro","router-id",r=>{delete RP(r).rid;});
 neg("r","version",r=>{r.rip.ver=1;});
-neg("r","default-metric",r=>{r.rip.dm=1;});
+neg("r","default-metric",r=>{delete r.rip.dm;});
 cmd("ro","no passive-interface *",(r,a)=>{const i=ifIdx(a[0]);if(i<0)return "% Invalid interface";RP(r).pas=RP(r).pas.filter(x=>x!==IF[i]);});
 cmd("o","no network * area *",(r,a)=>{const p=pfx(a[0]);if(!p||!V(p[0]))return "% Invalid network";r.ospf.nets=r.ospf.nets.filter(x=>!(x.n===I(p[0])&&x.w===(~I(p[1])>>>0)&&String(x.a)===a[1]));});
 neg("v","name",r=>{r.vl[r.ctx]=r.ctx===1?"default":nv(r.ctx);});
@@ -2289,7 +2306,7 @@ function sampleShi() {
   sc(w1, wa("192.168.101.2", "192.168.101.1", "192.168.104.2"));
   sc(w2, wa("192.168.104.2", "192.168.104.1", "192.168.101.2"));
   sc(r1, "en;conf t;" + ifc(0, "192.168.101.1") + ifc(1, "192.168.102.1") + "router rip;version 2;redistribute connected;network 192.168.102.0;no auto-summary;end");
-  sc(r2, "en;conf t;" + ifc(0, "192.168.102.2") + ifc(1, "192.168.103.1") + "router rip;version 2;network 192.168.102.0;redistribute ospf;no auto-summary;exit;router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute rip subnets;end");
+  sc(r2, "en;conf t;" + ifc(0, "192.168.102.2") + ifc(1, "192.168.103.1") + "router rip;version 2;network 192.168.102.0;redistribute ospf 1 metric 1;no auto-summary;exit;router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute rip subnets;end");
   sc(r3, "en;conf t;" + ifc(0, "192.168.103.2") + ifc(1, "192.168.104.1") + "router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute connected subnets;end");
   sel = w1.id;
   draw();
@@ -2357,7 +2374,7 @@ function sampleRedisRandom() {
   });
   rs.forEach((r,i)=>{
     const rip=nets[i].rip.length>0, ospf=nets[i].ospf.length>0;
-    if(rip){cfg[i].push("router rip","version 2","no auto-summary","redistribute static");nets[i].rip.forEach(net=>cfg[i].push("network "+net));if(i===0||i===n-1)cfg[i].push("network "+lan[i]+".0");if(ospf)cfg[i].push("redistribute ospf");cfg[i].push("exit");}
+    if(rip){cfg[i].push("router rip","version 2","no auto-summary","redistribute static");nets[i].rip.forEach(net=>cfg[i].push("network "+net));if(i===0||i===n-1)cfg[i].push("network "+lan[i]+".0");if(ospf)cfg[i].push("redistribute ospf 1 metric 1");cfg[i].push("exit");}
     if(ospf){cfg[i].push("router ospf 1");nets[i].ospf.forEach(net=>cfg[i].push("network "+net+" 0.0.0.3 area 0"));if(i===0||i===n-1)cfg[i].push("network "+lan[i]+".0 0.0.0.255 area 0");cfg[i].push("redistribute static subnets");if(rip)cfg[i].push("redistribute rip subnets");cfg[i].push("exit");}
     sc(r,"en;conf t;"+cfg[i].join(";")+";end");
   });
@@ -2386,7 +2403,7 @@ function sampleSou() {
   [[p1,a],[p2,a],[a,r1],[r1,r2],[r2,sw],[sw,b],[sw,c],[b,p3],[c,p4]].forEach(([x,y])=>mkLink(x.id,y.id));
   const ia=(i,ip)=>`int g0/${i};ip address ${ip} 255.255.255.252;no shut;`;
   sc(r1,"en;conf t;"+ia(0,"192.168.101.1")+ia(1,"192.168.102.1")+"router rip;version 2;no auto-summary;network 192.168.102.0;redistribute connected;end");
-  sc(r2,"en;conf t;"+ia(0,"192.168.102.2")+ia(1,"192.168.103.1")+"router rip;version 2;no auto-summary;network 192.168.102.0;redistribute ospf;exit;router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute rip subnets;end");
+  sc(r2,"en;conf t;"+ia(0,"192.168.102.2")+ia(1,"192.168.103.1")+"router rip;version 2;no auto-summary;network 192.168.102.0;redistribute ospf 1 metric 1;exit;router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute rip subnets;end");
   sc(sw,"en;conf t;int g0/0;no switchport;ip address 192.168.103.2 255.255.255.252;no shut;int g0/1;switchport access vlan 10;int g0/2;switchport access vlan 20;int vlan 10;ip address 192.168.104.1 255.255.255.252;no shut;int vlan 20;ip address 192.168.105.1 255.255.255.252;no shut;router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute connected subnets;end");
   const wan=(ip,gw,lo)=>`en;conf t;int GigaEthernet0.0;ip address ${ip}/30;no shut;ip route default ${gw};int loopback0.0;ip address ${lo}/32;exit;bridge ieee enable;bridge irb enable;`;
   const l2=(n,peer,group)=>`int l2tp${n};l2tp source loopback0.0;l2tp peer ${peer};l2tp encapsulation l2tpv3;bridge ieee ${group};no shut;exit;`;
