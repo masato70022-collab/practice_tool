@@ -2137,7 +2137,7 @@ function sampleRedisRandom() {
   for(let i=2;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [protocols[i],protocols[j]]=[protocols[j],protocols[i]];}
   const edges=protocols.slice();
   const base=20+Math.floor(Math.random()*150);
-  const rs=Array.from({length:n},(_,i)=>addDev("rt",150+i*500/(n-1),220+(i%2?1:-1)*(15+Math.random()*25)));
+  const rs=Array.from({length:n},(_,i)=>addDev("rt",150+i*500/(n-1),220));
   const cfg=rs.map(()=>[]), nets=rs.map(()=>({rip:[],ospf:[]}));
   const iface=(i,port,ip,mask)=>cfg[i].push("int g0/"+port,"ip address "+ip+" "+mask,"no shut","exit");
   const lan=rs.map((_,i)=>"192.168."+(base+i));
@@ -2149,7 +2149,7 @@ function sampleRedisRandom() {
   });
   const port=rs.map((_,i)=>i===0||i===n-1?1:0), trans=[];
   edges.forEach((proto,i)=>{
-    const net=(proto==="rip"?"10.":proto==="ospf"?"172.20.":"192.0.2.")+(proto==="rip"?base+"."+(i+1):i+1), left=net+".1",right=net+".2";
+    const net=(proto==="rip"?"10.":proto==="ospf"?"172.20.":"192.0.")+(proto==="rip"?base+"."+(i+1):i+1), left=net+".1",right=net+".2";
     mkLink(rs[i].id,rs[i+1].id);iface(i,port[i]++,left,"255.255.255.252");iface(i+1,port[i+1]++,right,"255.255.255.252");
     trans.push({net,left,right,proto});
     if(proto!=="static"){nets[i][proto].push(net+".0");nets[i+1][proto].push(net+".0");}
