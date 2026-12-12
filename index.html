@@ -694,12 +694,6 @@ cmd("up", "show running-config", (r) => {
     g();
     say(r, "bridge ieee enable");
   }
-  Object.keys(r.wa ? {} : r.vl || {}).forEach((v) => {
-    if (v != 1) {
-      g();
-      say(r, "vlan " + v + "\n name " + r.vl[v]);
-    }
-  });
   if(r.l3)say(r,routingOn(r)?"ip routing":"no ip routing");
   const order=ifOrd(r);
   const isVlan=i=>i>=100&&i<200;
@@ -735,6 +729,12 @@ cmd("up", "show running-config", (r) => {
   order.filter(i=>!isVlan(i)&&r.ifs[i].ipn==null).forEach(printInterface);
   ipsecRun(r, g);
   order.filter(i=>r.ifs[i].ipn!=null).forEach(printInterface);
+  Object.keys(r.wa ? {} : r.vl || {}).forEach((v) => {
+    if (v != 1) {
+      g();
+      say(r, "vlan " + v + "\n name " + r.vl[v]);
+    }
+  });
   order.filter(isVlan).forEach(printInterface);
   if (r.st.length) g();
   r.st.forEach((s) => say(r, r.wa ? s.b ? `ip route ${S(s.n)}/${s.b} ${s.nh}` : `ip route default ${s.nh}` : `ip route ${S(s.n)} ${S(MK(s.b))} ${s.nh}`));
