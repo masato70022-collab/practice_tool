@@ -58,7 +58,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 :root[data-layout="pc"] #cw{overflow:visible;border:0}
 :root[data-layout="pc"] #cw #cv{width:100%;min-width:0;border:1px solid var(--line);border-radius:8px}
 :root[data-layout="pc"] .con{height:340px}
-:root[data-layout="pc"] .zoomb{display:none}
+:root[data-layout="pc"] .zoomb,:root[data-layout="standard"] .zoomb{display:inline-block}
 :root[data-layout="mobile"] .wrap{grid-template-columns:1fr}
 :root[data-layout="mobile"] #cw{overflow-x:auto;overflow-y:hidden}
 
@@ -1743,10 +1743,7 @@ const toolHeading=document.createElement("span");toolHeading.textContent="機器
   zb.textContent = "\u{1F50D} \u5168\u4F53\u8868\u793A";
   zb.title = "\u56F3\u306E\u62E1\u5927/\u5168\u4F53\u8868\u793A\u3092\u5207\u308A\u66FF\u3048";
   zb.onclick = () => {
-    if(mobileLayout()){resetMobileZoom();return;}
-    $("cw").style.removeProperty("--pinch-width");
-    const f = $("cw").classList.toggle("fit");
-    zb.textContent = f ? "\u{1F50D} \u62E1\u5927\u8868\u793A" : "\u{1F50D} \u5168\u4F53\u8868\u793A";
+    resetMobileZoom();
   };
   tb.appendChild(zb);
 }
@@ -2019,7 +2016,7 @@ function pt(e) {
   return [q.x, q.y];
 }
 function down(d, e) {
-  if(mobileLayout()&&e.pointerType==="touch"&&(pinchBlocked||e.isPrimary===false))return;
+  if(touchCamera()&&e.pointerType==="touch"&&(pinchBlocked||e.isPrimary===false))return;
   if (mode === "del") {
     devs = devs.filter((x2) => x2 !== d);
     links = links.filter((l) => l.a !== d.id && l.b !== d.id);
@@ -2056,6 +2053,9 @@ let pinch=null,pinchBlocked=false,mobilePan=null;
 let camera={x:0,y:0,w:800,h:440};
 function setCamera(x,y,w){w=Math.max(100,Math.min(800,w));const h=w*440/800;camera={x:Math.max(0,Math.min(800-w,x)),y:Math.max(0,Math.min(440-h,y)),w,h};cv.setAttribute("viewBox",[camera.x,camera.y,w,h].join(" "));}
 const mobileLayout=()=>document.documentElement.dataset.layout==="mobile";
+const touchCamera=()=>document.documentElement.dataset.layout!=="pc";
+const mouseCamera=()=>!mobileLayout();
+let mousePan=null;
 function resetMobileZoom(){
  const cw=$("cw");cw.style.removeProperty("--pinch-width");cv.style.removeProperty("width");cv.style.removeProperty("min-width");cv.style.removeProperty("height");cw.scrollLeft=0;cw.scrollTop=0;
  const b=document.querySelector(".zoomb");if(b){b.textContent="全体表示";b.title="構成図を全体表示に戻す";}
@@ -2075,16 +2075,35 @@ function movePinch(t){
  setCamera(pinch.anchorX-fx,pinch.anchorY-fy,w);
 }
 const pinchArea=$("cw");
+cv.addEventListener("wheel",e=>{
+ if(!mouseCamera())return;
+ e.preventDefault();
+ const [x,y]=pt(e),delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1),w=Math.max(100,Math.min(800,camera.w*Math.exp(Math.max(-2,Math.min(2,delta*.002)))));
+ setCamera(x-(x-camera.x)*w/camera.w,y-(y-camera.y)*w/camera.w,w);
+},{passive:false});
+cv.addEventListener("pointerdown",e=>{
+ if(!mouseCamera()||e.pointerType!=="mouse"||e.button!==0||drag)return;
+ mousePan={x:e.clientX,y:e.clientY,base:{...camera},id:e.pointerId};
+ try{cv.setPointerCapture(e.pointerId);}catch(_){}
+});
+cv.addEventListener("pointermove",e=>{
+ if(!mousePan||e.pointerId!==mousePan.id)return;
+ const r=cv.getBoundingClientRect(),k=Math.min(r.width/mousePan.base.w,r.height/mousePan.base.h);
+ setCamera(mousePan.base.x-(e.clientX-mousePan.x)/k,mousePan.base.y-(e.clientY-mousePan.y)/k,mousePan.base.w);
+});
+window.addEventListener("pointerup",()=>{mousePan=null;});
+window.addEventListener("pointercancel",()=>{mousePan=null;});
+
 // Capture multi-touch independently of SVG child redraws.
 const inPinchArea=e=>Array.from(e.touches).some(t=>pinchArea.contains(t.target));
 function panMobile(t){if(!mobilePan)return;const r=cv.getBoundingClientRect(),k=Math.min(r.width/mobilePan.base.w,r.height/mobilePan.base.h);setCamera(mobilePan.base.x-(t.clientX-mobilePan.x)/k,mobilePan.base.y-(t.clientY-mobilePan.y)/k,mobilePan.base.w);}
 document.addEventListener("touchstart",e=>{
- if(!mobileLayout()||!inPinchArea(e))return;
+ if(!touchCamera()||!inPinchArea(e))return;
  if(e.touches.length===1){const t=e.touches[0];if(!drag)mobilePan={x:t.clientX,y:t.clientY,base:{...camera}};return;}
  e.preventDefault();e.stopPropagation();startPinch(e.touches);
 },{capture:true,passive:false});
 document.addEventListener("touchmove",e=>{
- if(!mobileLayout())return;
+ if(!touchCamera())return;
  if(!pinchBlocked&&e.touches.length===1&&mobilePan&&!drag){e.preventDefault();e.stopPropagation();panMobile(e.touches[0]);return;}
  if(!pinchBlocked&&(e.touches.length<2||!inPinchArea(e)))return;
  e.preventDefault();e.stopPropagation();
@@ -2103,7 +2122,7 @@ cv.addEventListener("touchmove", (e) => {
   if (drag || pan) e.preventDefault();
 }, { passive: false });
 cv.addEventListener("pointerdown", (e) => {
-  if (e.pointerType === "mouse" || (mobileLayout()&&(pinchBlocked||e.isPrimary===false))) return;
+  if (e.pointerType === "mouse" || (touchCamera()&&(pinchBlocked||e.isPrimary===false))) return;
   pan = { x: e.clientX, y: e.clientY, sl: $("cw").scrollLeft, st:$("cw").scrollTop, sy: scrollY };
   try {
     cv.setPointerCapture(e.pointerId);
@@ -2111,9 +2130,9 @@ cv.addEventListener("pointerdown", (e) => {
   }
 });
 cv.addEventListener("pointermove", (e) => {
-  if(mobileLayout()&&(pinchBlocked||(e.pointerType==="touch"&&e.isPrimary===false)))return;
+  if(touchCamera()&&(pinchBlocked||(e.pointerType==="touch"&&e.isPrimary===false)))return;
   if (pan && !drag) {
-    if(mobileLayout())return;
+    if(touchCamera())return;
     $("cw").scrollLeft = pan.sl - (e.clientX - pan.x);
     if(mobileLayout()){$("cw").scrollTop=pan.st-(e.clientY-pan.y);}else scrollTo(scrollX, pan.sy - (e.clientY - pan.y));
     return;
@@ -2643,7 +2662,8 @@ function setupLayoutPicker(){
  const cw=$("cw"),prev=root.dataset.layout,b=document.querySelector(".zoomb");
  root.dataset.layout=v;picker.value=v;setLayoutTab("net");
  if(v==="mobile"){resetMobileZoom();}
- else {setCamera(0,0,800);cw.style.removeProperty("--pinch-width");cv.style.removeProperty("width");cv.style.removeProperty("min-width");cv.style.removeProperty("height");if(prev==="mobile"&&b){b.textContent=cw.classList.contains("fit")?"🔍 拡大表示":"🔍 全体表示";b.title="図の拡大/全体表示を切り替え";}}
+ else {resetMobileZoom();}
+ mousePan=null;
 };
  apply(value);
  picker.onchange=()=>{apply(picker.value);try{localStorage.setItem(key,picker.value);}catch(e){}};
