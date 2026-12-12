@@ -72,7 +72,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 #mobileNav button{flex:1}
 :root[data-layout="mobile"][data-tab="net"] #pn,:root[data-layout="mobile"][data-tab="cli"] #networkPane{display:none}
 :root[data-layout="mobile"] #cw{max-height:65vh;overflow:auto;touch-action:none}
-:root[data-layout="mobile"] #cw #cv{width:var(--pinch-width,760px);min-width:0;max-width:none}
+:root[data-layout="mobile"] #cw #cv{width:var(--pinch-width,760px);height:auto;min-width:0;max-width:none;touch-action:none}
 :root[data-layout="mobile"] #cw.fit #cv{width:var(--pinch-width,100%)}
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
@@ -2020,6 +2020,7 @@ function pt(e) {
   return [q.x, q.y];
 }
 function down(d, e) {
+  if(mobileLayout()&&e.pointerType==="touch"&&(pinchBlocked||e.isPrimary===false))return;
   if (mode === "del") {
     devs = devs.filter((x2) => x2 !== d);
     links = links.filter((l) => l.a !== d.id && l.b !== d.id);
@@ -2052,46 +2053,45 @@ function down(d, e) {
   panel();
 }
 let pan = null;
-const pinchPoints=new Map();
 let pinch=null,pinchBlocked=false;
 const mobileLayout=()=>document.documentElement.dataset.layout==="mobile";
-function pinchGeometry(points){const [a,b]=Array.from(points.values());return {distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),x:(a.x+b.x)/2,y:(a.y+b.y)/2};}
+function pinchGeometry(t){const a=t[0],b=t[1];return {distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2};}
 function pinchWidth(base,ratio,min){return Math.max(min,Math.min(Math.max(min,3200),base*ratio));}
-cv.addEventListener("pointerdown",e=>{
- if(!mobileLayout()||e.pointerType!=="touch")return;
- pinchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(pinchPoints.size>=2){
-  e.preventDefault();e.stopImmediatePropagation();drag=null;pan=null;pinchBlocked=true;
-  try{cv.setPointerCapture(e.pointerId);}catch(_){}
-  if(pinchPoints.size===2){const g=pinchGeometry(pinchPoints),rect=cv.getBoundingClientRect();pinch={...g,width:rect.width,fx:(g.x-rect.left)/rect.width,fy:(g.y-rect.top)/rect.height};}
- }
-},true);
-cv.addEventListener("pointermove",e=>{
- if(!pinchPoints.has(e.pointerId))return;
- pinchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(!pinchBlocked)return;
- e.preventDefault();e.stopImmediatePropagation();
- if(!pinch||pinchPoints.size<2)return;
- const g=pinchGeometry(pinchPoints),cw=$("cw"),width=pinchWidth(pinch.width,g.distance/pinch.distance,cw.clientWidth);
+function startPinch(t){
+ const g=pinchGeometry(t),rect=cv.getBoundingClientRect();
+ pinch={...g,width:rect.width,fx:(g.x-rect.left)/rect.width,fy:(g.y-rect.top)/rect.height};
+ pinchBlocked=true;drag=null;pan=null;
+}
+function movePinch(t){
+ const g=pinchGeometry(t),cw=$("cw"),width=pinchWidth(pinch.width,g.distance/pinch.distance,cw.clientWidth);
  cw.style.setProperty("--pinch-width",width+"px");
  const rect=cv.getBoundingClientRect();
  cw.scrollLeft+=rect.left+pinch.fx*rect.width-g.x;
  cw.scrollTop+=rect.top+pinch.fy*rect.height-g.y;
-},true);
-function endPinch(e){
- if(!pinchPoints.has(e.pointerId))return;
- pinchPoints.delete(e.pointerId);
- if(pinchBlocked){e.stopImmediatePropagation();drag=null;pan=null;pinch=null;if(!pinchPoints.size)pinchBlocked=false;}
 }
-window.addEventListener("pointerup",endPinch,true);
-window.addEventListener("pointercancel",endPinch,true);
-window.addEventListener("blur",()=>{pinchPoints.clear();pinch=null;pinchBlocked=false;});
-
+const pinchArea=$("cw");
+pinchArea.addEventListener("touchstart",e=>{
+ if(!mobileLayout()||e.touches.length<2)return;
+ e.preventDefault();e.stopPropagation();startPinch(e.touches);
+},{capture:true,passive:false});
+pinchArea.addEventListener("touchmove",e=>{
+ if(!mobileLayout()||(!pinchBlocked&&e.touches.length<2))return;
+ e.preventDefault();e.stopPropagation();
+ if(e.touches.length>=2){if(!pinch)startPinch(e.touches);movePinch(e.touches);}
+},{capture:true,passive:false});
+function finishPinch(e){
+ if(!pinchBlocked)return;
+ e.preventDefault();e.stopPropagation();drag=null;pan=null;pinch=null;
+ if(!e.touches.length)pinchBlocked=false;
+}
+pinchArea.addEventListener("touchend",finishPinch,{capture:true,passive:false});
+pinchArea.addEventListener("touchcancel",finishPinch,{capture:true,passive:false});
+window.addEventListener("blur",()=>{pinch=null;pinchBlocked=false;});
 cv.addEventListener("touchmove", (e) => {
   if (drag || pan) e.preventDefault();
 }, { passive: false });
 cv.addEventListener("pointerdown", (e) => {
-  if (e.pointerType === "mouse") return;
+  if (e.pointerType === "mouse" || (mobileLayout()&&(pinchBlocked||e.isPrimary===false))) return;
   pan = { x: e.clientX, y: e.clientY, sl: $("cw").scrollLeft, st:$("cw").scrollTop, sy: scrollY };
   try {
     cv.setPointerCapture(e.pointerId);
@@ -2099,6 +2099,7 @@ cv.addEventListener("pointerdown", (e) => {
   }
 });
 cv.addEventListener("pointermove", (e) => {
+  if(mobileLayout()&&(pinchBlocked||(e.pointerType==="touch"&&e.isPrimary===false)))return;
   if (pan && !drag) {
     $("cw").scrollLeft = pan.sl - (e.clientX - pan.x);
     if(mobileLayout()){$("cw").scrollTop=pan.st-(e.clientY-pan.y);}else scrollTo(scrollX, pan.sy - (e.clientY - pan.y));
@@ -2115,7 +2116,7 @@ cv.addEventListener("pointermove", (e) => {
   draw();
 });
 addEventListener("pointerup", () => {
-  if (drag && !drag.mv && drag.was) {if(document.documentElement.dataset.layout==="mobile")setLayoutTab("cli");else if(document.documentElement.dataset.layout!=="pc"&&innerWidth<=900)$("pn").scrollIntoView({behavior:"smooth",block:"start"});}
+  if (!pinchBlocked && drag && !drag.mv && drag.was) {if(document.documentElement.dataset.layout==="mobile")setLayoutTab("cli");else if(document.documentElement.dataset.layout!=="pc"&&innerWidth<=900)$("pn").scrollIntoView({behavior:"smooth",block:"start"});}
   drag = null;
 });
 addEventListener("pointercancel", () => {
