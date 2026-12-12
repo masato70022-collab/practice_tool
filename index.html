@@ -1644,7 +1644,6 @@ function draw() {
       tx.textContent = "VPN";
       el("rect", { x: d.x - 7, y: d.y + 3, width: 14, height: 11, rx: 2, fill: "#fff" }, g);
       el("path", { d: `M${d.x - 4} ${d.y + 3}v-3a4 4 0 0 1 8 0v3`, stroke: "#fff", fill: "none", "stroke-width": 2 }, g);
-      if (!tunnelUp) el("path", { d: `M${d.x-8} ${d.y+1}l16 15M${d.x+8} ${d.y+1}l-16 15`, stroke:"#dc2626", fill:"none", "stroke-width":3, "stroke-linecap":"round", style:"pointer-events:none" },g);
     }
     if (d.t === "rt" && !d.l3 && !d.wa) {
       el("circle", { cx: d.x, cy: d.y, r: 25, fill: "#1f78d1", stroke: st, "stroke-width": 2.5 }, g);
