@@ -1638,7 +1638,7 @@ function draw() {
       el("path", { d: `M${d.x - 21} ${d.y + 4}h40m-6-5l6 5-6 5M${d.x + 21} ${d.y + 14}h-40m6-5l-6 5 6 5`, stroke: "#fff", fill: "none", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
     }
     if (d.wa) {
-      const tunnelUp = vs.some(s => s.a === d || s.b === d);
+      const tunnelUp = !!d.led && vs.some(s => (s.a === d || s.b === d) && (s.k === "IPsec" ? d.led.ipsec : s.k === "L2TP/IPsec" ? d.led.l2tp || d.led.ipsec : d.led.l2tp));
       el("rect", { x: d.x - 30, y: d.y - 20, width: 60, height: 40, rx: 8, fill: tunnelUp ? "#2563eb" : "#e8832a", stroke: "none", class: tunnelUp ? "vpn-body" : "" }, g);
       const tx = el("text", { x: d.x, y: d.y - 5, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "#fff" }, g);
       tx.textContent = "VPN";
