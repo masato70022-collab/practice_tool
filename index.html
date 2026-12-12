@@ -2290,16 +2290,14 @@ function sampleRedisRandom() {
 
 function sampleWaVlan() {
   devs=[];links=[];nid=1;mode="sel";lf=null;
-  const r=addDev("wa",400,220);
-  const pcs=[[130,90,10,10],[130,350,10,11],[670,90,11,10],[670,350,11,11]].map(([x,y,v,h])=>{
-    const p=addDev("pc",x,y);
-    p.ifs[0].ip="192.168."+v+"."+h;
-    p.ifs[0].mask="255.255.255.0";p.gw="192.168."+v+".1";
-    mkLink(r.id,p.id);return p;
-  });
-  sc(r,"en;conf t;interface VLAN10;ip address 192.168.10.1/24;no shutdown;exit;interface VLAN11;ip address 192.168.11.1/24;no shutdown;exit;interface GigaEthernet1.0;no ip address;vlan-type port VLAN10 port 1 2;vlan-type port VLAN11 port 3 4;no shutdown;end");
-  sel=r.id;draw();panel();
-  $("msg").textContent="VPN VLAN: LAN1・2 = VLAN10 / LAN3・4 = VLAN11。PC1からPC2 (192.168.10.11)、PC3 (192.168.11.10) へPing。";
+  const P=(x,y,ip)=>{const p=addDev("pc",x,y);p.ifs[0].ip=ip;p.ifs[0].mask="255.255.255.0";p.gw="";return p;};
+  const p1=P(55,90,"192.168.10.10"),p2=P(55,350,"192.168.20.10"),p3=P(745,90,"192.168.10.11"),p4=P(745,350,"192.168.20.11");
+  const a=addDev("wa",245,220),b=addDev("wa",555,220);
+  [[p1,a],[p2,a],[p3,b],[p4,b],[a,b]].forEach(([x,y])=>mkLink(x.id,y.id));
+  const cfg=(ip,peer)=>"en;conf t;bridge ieee enable;interface GigaEthernet0.0;ip address "+ip+"/30;no shutdown;exit;interface VLAN11;bridge ieee 1;no shutdown;exit;interface VLAN12;bridge ieee 2;no shutdown;exit;interface GigaEthernet1.0;no ip address;vlan-type port VLAN11 port 1;vlan-type port VLAN12 port 2;no shutdown;exit;interface L2TP0;vlan-type tagged VLAN11 tag-id 10;vlan-type tagged VLAN12 tag-id 20;l2tp encapsulation l2tpv3;l2tp source GigaEthernet0.0;l2tp peer "+peer+";no shutdown;exit;led vpn l2tp;end";
+  sc(a,cfg("192.168.101.1","192.168.101.2"));sc(b,cfg("192.168.101.2","192.168.101.1"));
+  sel=a.id;draw();panel();
+  $("msg").textContent="VPN VLAN: L2TPv3 / VLAN11(Tag 10) / VLAN12(Tag 20)。PC1↔PC3、PC2↔PC4のみ通信可能。VLAN間ルーティングなし。";
 }
 function sampleSou() {
   devs = []; links = []; nid = 1; mode = "sel"; lf = null;
