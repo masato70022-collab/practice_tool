@@ -1863,7 +1863,7 @@ function panel() {
   }
   let h = `<b>${d.name}</b>`;
   if (d.t === "pc") h += `<label>IP\u30A2\u30C9\u30EC\u30B9</label><input data-k="ip" value="${d.ifs[0].ip}"><label>\u30B5\u30D6\u30CD\u30C3\u30C8\u30DE\u30B9\u30AF</label><input data-k="mask" value="${d.ifs[0].mask}"><label>\u30C7\u30D5\u30A9\u30EB\u30C8\u30B2\u30FC\u30C8\u30A6\u30A7\u30A4</label><input data-k="gw" value="${d.gw}">`;
-  h += `<div class="con" id="con"></div><div class="pl"><span id="pr"></span><input id="ci" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"></div><div class="qk" id="qk"></div><div class="hint">${d.t !== "pc" ? "Tab\u3067\u88DC\u5B8C / ? \u3067\u30B3\u30DE\u30F3\u30C9\u4E00\u89A7 / \u2191\u3067\u5C65\u6B74 / \u4F8B: show ip route" : "ping x.x.x.x / tracert / ipconfig"}</div>`;
+  h += `<div class="con" id="con"></div><div class="pl"><span id="pr"></span><input id="ci" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"></div><div class="qk" id="qk"></div><div class="hint">${d.t !== "pc" ? "Tab\u3067\u88DC\u5B8C / ? \u3067\u30B3\u30DE\u30F3\u30C9\u4E00\u89A7 / \u2191\u2193\u3067\u5C65\u6B74 / \u4F8B: show ip route" : "ping x.x.x.x / tracert / ipconfig"}</div>`;
   p.innerHTML = h;
   p.querySelectorAll("[data-k]").forEach((i) => i.oninput = () => {
     const k = i.dataset.k;
@@ -1884,8 +1884,9 @@ function panel() {
     } else if (e.key === "Tab") {
       e.preventDefault();
       tab(d, ci);
-    } else if (e.key === "ArrowUp" && d.hist) {
-      d.hi = Math.max(0, d.hi - 1);
+    } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && d.hist) {
+      const pos = Number.isInteger(d.hi) ? d.hi : d.hist.length;
+      d.hi = Math.max(0, Math.min(d.hist.length, pos + (e.key === "ArrowUp" ? -1 : 1)));
       ci.value = d.hist[d.hi] || "";
       e.preventDefault();
     }
@@ -1894,7 +1895,7 @@ function panel() {
     ci.value = v;
     key("Enter");
   };
-  [["Tab", () => key("Tab")], ["\u2191", () => key("ArrowUp")], ["?", () => go(ci.value.trimEnd() + " ?")], ...d.t !== "pc" ? ["show run"].map((c) => [c, () => go("ciorvabdef".includes(d.mode) ? "do " + c : c)]) : []].forEach(([l, f]) => {
+  [["Tab", () => key("Tab")], ["\u2191", () => key("ArrowUp")], ["\u2193", () => key("ArrowDown")], ["?", () => go(ci.value.trimEnd() + " ?")], ...d.t !== "pc" ? ["show run"].map((c) => [c, () => go("ciorvabdef".includes(d.mode) ? "do " + c : c)]) : []].forEach(([l, f]) => {
     const b = document.createElement("button");
     b.textContent = l;
     b.onpointerdown = (e) => e.preventDefault();
