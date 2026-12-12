@@ -1649,6 +1649,18 @@ function draw() {
     ks.forEach((k, n) => el("line", { x1: A.x + ox, y1: A.y + oy, x2: Bb.x + ox, y2: Bb.y + oy, stroke: RC[k], "stroke-width": ks.length > 1 ? n ? 5 : 11 : 9, "stroke-linecap": "round", opacity: 0.4, style: "pointer-events:none" }));
     pillQ.push({ x: (A.x + Bb.x) / 2 + ox, y: (A.y + Bb.y) / 2 + oy, ks });
   };
+  const vlanColor=n=>["#0891b2","#16a34a","#9333ea","#db2777","#b45309","#2563eb"][Number(n)%6];
+  const portVlan=(d,i)=>{
+    const f=d.ifs[i];if(!f||f.down)return null;
+    if(d.wa){const n=Object.keys(d.waVlans||{}).find(n=>d.waVlans[n].includes(i-20));return n===undefined?null:Number(n);}
+    if(isL2(d,i)&&pm(f)==="access"&&pv(f)!==1)return pv(f);
+    return null;
+  };
+  const vlanBadge=(x,y,label,n)=>{
+    const w=label.length*6.4+12;
+    el("rect",{x:x-w/2,y:y-8,width:w,height:16,rx:8,fill:vlanColor(n),stroke:"#fff","stroke-width":1,style:"pointer-events:none"});
+    const t=el("text",{x,y:y+4,"text-anchor":"middle","font-size":10,"font-weight":700,fill:"#fff",style:"pointer-events:none"});t.textContent=label;
+  };
   const grp = {};
   links.forEach((l) => {
     const k = Math.min(l.a, l.b) + "-" + Math.max(l.a, l.b);
@@ -1656,6 +1668,12 @@ function draw() {
   });
   links.forEach((l) => {
     const A = get(l.a), Bb = get(l.b), G = grp[Math.min(l.a, l.b) + "-" + Math.max(l.a, l.b)], off = (G.indexOf(l) - (G.length - 1) / 2) * 22, lo = get(Math.min(l.a, l.b)), hi = get(Math.max(l.a, l.b)), L = Math.hypot(hi.x - lo.x, hi.y - lo.y) || 1, ox = -(hi.y - lo.y) / L * off, oy = (hi.x - lo.x) / L * off, gl = glow(l, A, Bb, ox, oy), x = el("line", { x1: A.x + ox, y1: A.y + oy, x2: Bb.x + ox, y2: Bb.y + oy, stroke: sub2, "stroke-width": 3, style: "cursor:pointer" });
+    const va=portVlan(A,l.ia),vb=portVlan(Bb,l.ib);
+    const vl=va!==null&&vb!==null&&va!==vb?null:va??vb;
+    if(vl!==null){
+      x.setAttribute("stroke",vlanColor(vl));x.setAttribute("stroke-width","4");
+      vlanBadge((A.x+Bb.x)/2+ox,(A.y+Bb.y)/2+oy+15,"VLAN"+vl,vl);
+    }
     const tapLink = (e) => {
       e.stopPropagation();
       if (mode === "del") { links.splice(links.indexOf(l), 1); draw(); return; }
@@ -1721,6 +1739,11 @@ function draw() {
     el("path", { d: `M${mx - w / 2 + 10} ${my - 1}v-2a2 2 0 0 1 4 0v2`, stroke: "#fff", fill: "none", "stroke-width": 1.5, style: "pointer-events:none" });
     const tx = el("text", { x: mx + 6, y: my + 4, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#fff", style: "pointer-events:none" });
     tx.textContent = lb;
+    if(s.k!=="IPsec"){
+      const tags=new Set();
+      s.a.ifs.forEach(f=>{if(!f||!f.tun||!f.tagVlans)return;try{const t=l2s(s.a,f);if(!t.ok||t.B!==s.b)return;const remote=t.B.ifs[t.bp];Object.entries(f.tagVlans).forEach(([n,id])=>{if(s.a.ifs[100+Number(n)]&&Object.entries(remote?.tagVlans||{}).some(([rn,rid])=>rid===id&&t.B.ifs[100+Number(rn)]))tags.add(id);});}catch(e){}});
+      [...tags].sort((a,b)=>a-b).forEach((id,i)=>vlanBadge(mx,my+23+i*19,"Tag "+id,id));
+    }
   });
   const HR = (() => {
     const m = cv.getScreenCTM();
