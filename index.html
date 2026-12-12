@@ -55,7 +55,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 
 <header>システム練成ツール<small>IOS風CLI / スタティック・RIP・OSPF・再配送・ACL</small></header>
 <div class="wrap"><div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
-<div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで2台を順にクリックすると、ルーターは空いている Gi0/0〜0/3 から順に使います。</div></div>
+<div id="linkDetail" hidden style="border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:12px;margin:8px 0;font-size:14px;"></div><div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで2台を順にクリックすると、ルーターは空いている Gi0/0〜0/3 から順に使います。</div></div>
 <div class="box" id="pn">機器をクリックして選択</div></div>
 
 <script>
@@ -1525,6 +1525,7 @@ function vpnSessions() {
   return s.filter((v) => !(v.k === "IPsec" && cov.has([v.a.id, v.b.id].sort().join())));
 }
 function draw() {
+  document.getElementById("linkDetail").hidden=true;
   cv.innerHTML = "";
   [...tb.children].forEach((b) => b.classList.toggle("on", b.dataset.m === mode));
   const sub2 = css("--sub"), txt = css("--text"), pnl = css("--panel"), acc = css("--acc"), ln = css("--line");
@@ -1545,30 +1546,31 @@ function draw() {
   });
   links.forEach((l) => {
     const A = get(l.a), Bb = get(l.b), G = grp[Math.min(l.a, l.b) + "-" + Math.max(l.a, l.b)], off = (G.indexOf(l) - (G.length - 1) / 2) * 22, lo = get(Math.min(l.a, l.b)), hi = get(Math.max(l.a, l.b)), L = Math.hypot(hi.x - lo.x, hi.y - lo.y) || 1, ox = -(hi.y - lo.y) / L * off, oy = (hi.x - lo.x) / L * off, gl = glow(l, A, Bb, ox, oy), x = el("line", { x1: A.x + ox, y1: A.y + oy, x2: Bb.x + ox, y2: Bb.y + oy, stroke: sub2, "stroke-width": 3, style: "cursor:pointer" });
-    x.addEventListener("pointerdown", (e) => {
+    const tapLink = (e) => {
       e.stopPropagation();
-      if (mode === "del") {
-        links.splice(links.indexOf(l), 1);
-        draw();
-      }
-    });
-    if (mode === "del") {
-      const h = el("line", { x1: A.x + ox, y1: A.y + oy, x2: Bb.x + ox, y2: Bb.y + oy, stroke: "transparent", "stroke-width": 28, "pointer-events": "stroke", style: "cursor:pointer" });
-      h.addEventListener("pointerdown", (e) => {
-        e.stopPropagation();
-        links.splice(links.indexOf(l), 1);
-        draw();
+      if (mode === "del") { links.splice(links.indexOf(l), 1); draw(); return; }
+      if (mode !== "sel") return;
+      const detail = document.getElementById("linkDetail");
+      const key = l.a+":"+l.ia+"-"+l.b+":"+l.ib;
+      if (!detail.hidden && detail.dataset.key === key) { detail.hidden=true; return; }
+      detail.dataset.key=key;
+      detail.replaceChildren();
+      const heading=document.createElement("strong"); heading.textContent="接続情報"; detail.appendChild(heading);
+      const close=document.createElement("button"); close.textContent="閉じる"; close.style.cssText="float:right;min-height:32px;"; close.onclick=()=>{detail.hidden=true;}; detail.appendChild(close);
+      [[A,l.ia],[Bb,l.ib]].forEach(([d,i])=>{
+        const f=d.ifs[i], row=document.createElement("div");
+        row.style.cssText="margin-top:8px;overflow-wrap:anywhere;";
+        row.textContent=d.name+" "+(d.t==="pc"?"LAN":IF[i])+" : "+(f&&V(f.ip)&&V(f.mask)?f.ip+"/"+B(f.mask)+" ("+f.mask+")":"IP未設定");
+        detail.appendChild(row);
       });
-    }
+      detail.hidden=false;
+    };
+    const h=el("line",{x1:A.x+ox,y1:A.y+oy,x2:Bb.x+ox,y2:Bb.y+oy,stroke:"transparent","stroke-width":28,"pointer-events":"stroke",style:"cursor:pointer"});
+    h.addEventListener("pointerdown",tapLink);
     [[A, Bb, l.ia], [Bb, A, l.ib]].forEach(([p, q, i]) => {
       if (p.t !== "pc") {
-        const t = el("text", { x: p.x + (q.x - p.x) * 0.28 + ox, y: p.y + (q.y - p.y) * 0.28 - 3 + oy, "font-size": 10, "text-anchor": "middle", fill: sub2 });
+        const t = el("text", { x: p.x + (q.x - p.x) * 0.28 + ox, y: p.y + (q.y - p.y) * 0.28 - 3 + oy, "font-size": 10, "text-anchor": "middle", fill: sub2, style: "pointer-events:none" });
         t.textContent = IF[i].replace(/Giga(bit)?Ethernet/, "Gi");
-      }
-      const f = p.ifs[i];
-      if (f && V(f.ip) && V(f.mask)) {
-        const k = p.t === "pc" ? 0.46 : 0.28, a = el("text", { x: p.x + (q.x - p.x) * k + ox, y: p.y + (q.y - p.y) * k + (p.t === "pc" ? -3 : 8) + oy, "font-size": 9, "text-anchor": "middle", fill: acc, stroke: pnl, "stroke-width": 3, "paint-order": "stroke" });
-        a.textContent = f.ip + "/" + B(f.mask);
       }
     });
   });
