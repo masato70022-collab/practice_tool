@@ -70,7 +70,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 :root[data-layout="mobile"] #mobileNav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:50;gap:6px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line)}
 #mobileNav button{flex:1}
 :root[data-layout="mobile"][data-tab="net"] #pn,:root[data-layout="mobile"][data-tab="cli"] #networkPane{display:none}
-:root[data-layout="mobile"] #cw{max-height:65vh;overflow:auto;touch-action:none}
+:root[data-layout="mobile"] #cw{width:100%;height: min(65vh, calc((100vw - 20px) * .55));min-height:120px;max-height:none;overflow:hidden;touch-action:none;overscroll-behavior:contain;border:1px solid var(--line);border-radius:8px;box-sizing:border-box}
 :root[data-layout="mobile"] #cw #cv,:root[data-layout="mobile"] #cw.fit #cv{width:var(--pinch-width,100%);height:auto;min-width:0;max-width:none;touch-action:none}
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
@@ -2052,19 +2052,19 @@ function down(d, e) {
   panel();
 }
 let pan = null;
-let pinch=null,pinchBlocked=false;
+let pinch=null,pinchBlocked=false,mobilePan=null;
 const mobileLayout=()=>document.documentElement.dataset.layout==="mobile";
 function resetMobileZoom(){
  const cw=$("cw");cw.style.removeProperty("--pinch-width");cv.style.removeProperty("width");cv.style.removeProperty("min-width");cv.style.removeProperty("height");cw.scrollLeft=0;cw.scrollTop=0;
  const b=document.querySelector(".zoomb");if(b){b.textContent="全体表示";b.title="構成図を全体表示に戻す";}
- pinch=null;pinchBlocked=false;
+ pinch=null;pinchBlocked=false;mobilePan=null;
 }
 function pinchGeometry(t){const a=t[0],b=t[1];return {distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2};}
 function pinchWidth(base,ratio,min){return Math.max(min,Math.min(Math.max(min,3200),base*ratio));}
 function startPinch(t){
  const g=pinchGeometry(t),rect=cv.getBoundingClientRect();
  pinch={...g,width:rect.width,fx:(g.x-rect.left)/rect.width,fy:(g.y-rect.top)/rect.height};
- pinchBlocked=true;drag=null;pan=null;
+ pinchBlocked=true;drag=null;pan=null;mobilePan=null;
 }
 function movePinch(t){
  const g=pinchGeometry(t),cw=$("cw"),width=pinchWidth(pinch.width,g.distance/pinch.distance,cw.clientWidth);
@@ -2076,16 +2076,21 @@ function movePinch(t){
 const pinchArea=$("cw");
 // Capture multi-touch independently of SVG child redraws.
 const inPinchArea=e=>Array.from(e.touches).some(t=>pinchArea.contains(t.target));
+function panMobile(t){if(!mobilePan)return;pinchArea.scrollLeft=mobilePan.sl-(t.clientX-mobilePan.x);pinchArea.scrollTop=mobilePan.st-(t.clientY-mobilePan.y);}
 document.addEventListener("touchstart",e=>{
- if(!mobileLayout()||e.touches.length<2||!inPinchArea(e))return;
+ if(!mobileLayout()||!inPinchArea(e))return;
+ if(e.touches.length===1){const t=e.touches[0];if(!drag)mobilePan={x:t.clientX,y:t.clientY,sl:pinchArea.scrollLeft,st:pinchArea.scrollTop};return;}
  e.preventDefault();e.stopPropagation();startPinch(e.touches);
 },{capture:true,passive:false});
 document.addEventListener("touchmove",e=>{
- if(!mobileLayout()||(!pinchBlocked&&(e.touches.length<2||!inPinchArea(e))))return;
+ if(!mobileLayout())return;
+ if(!pinchBlocked&&e.touches.length===1&&mobilePan&&!drag){e.preventDefault();e.stopPropagation();panMobile(e.touches[0]);return;}
+ if(!pinchBlocked&&(e.touches.length<2||!inPinchArea(e)))return;
  e.preventDefault();e.stopPropagation();
  if(e.touches.length>=2){if(!pinch)startPinch(e.touches);movePinch(e.touches);}
 },{capture:true,passive:false});
 function finishPinch(e){
+ mobilePan=null;
  if(!pinchBlocked)return;
  e.preventDefault();e.stopPropagation();drag=null;pan=null;pinch=null;
  if(!e.touches.length)pinchBlocked=false;
@@ -2107,6 +2112,7 @@ cv.addEventListener("pointerdown", (e) => {
 cv.addEventListener("pointermove", (e) => {
   if(mobileLayout()&&(pinchBlocked||(e.pointerType==="touch"&&e.isPrimary===false)))return;
   if (pan && !drag) {
+    if(mobileLayout()&&mobilePan)return;
     $("cw").scrollLeft = pan.sl - (e.clientX - pan.x);
     if(mobileLayout()){$("cw").scrollTop=pan.st-(e.clientY-pan.y);}else scrollTo(scrollX, pan.sy - (e.clientY - pan.y));
     return;
