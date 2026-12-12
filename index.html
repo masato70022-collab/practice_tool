@@ -2511,13 +2511,15 @@ function sampleL3() {
   const P=(x,y,ip,gw)=>{const d=addDev("pc",x,y);d.ifs[0].ip=ip;d.gw=gw;return d;};
   const left=[],right=[];
   for(let i=0;i<4;i++){const v=i<2?10:20;left.push(P(60,65+i*100,"192.168."+v+"."+(10+i%2),"192.168."+v+".1"));}
-  for(let i=0;i<4;i++){const v=i<2?30:40;right.push(P(740,65+i*100,"192.168."+v+"."+(10+i%2),"192.168."+v+".1"));}
+  for(let i=0;i<4;i++){const v=30+i*10;right.push(P(740,65+i*100,"192.168."+v+".10","192.168."+v+".1"));}
   const a=addDev("l3",260,215),b=addDev("l3",540,215);
   left.forEach(p=>mkLink(p.id,a.id));right.forEach(p=>mkLink(p.id,b.id));mkLink(a.id,b.id);
-  const cfg=(v1,v2,ip)=>"en;conf t;int g0/0;switchport access vlan "+v1+";int g0/1;switchport access vlan "+v1+";int g0/2;switchport access vlan "+v2+";int g0/3;switchport access vlan "+v2+";int g0/4;no switchport;ip address "+ip+" 255.255.255.252;no shut;int vlan "+v1+";ip address 192.168."+v1+".1 255.255.255.0;no shut;int vlan "+v2+";ip address 192.168."+v2+".1 255.255.255.0;no shut;router ospf 1;network 192.168.0.0 0.0.255.255 area 0;end";
-  sc(a,cfg(10,20,"192.168.100.1"));sc(b,cfg(30,40,"192.168.100.2"));
+  const routed=(i,ip,mask="255.255.255.0")=>"int g0/"+i+";no switchport;ip address "+ip+" "+mask+";no shut;exit;";
+  const ospf="router ospf 1;network 192.168.0.0 0.0.255.255 area 0;end";
+  sc(a,"en;conf t;ip routing;vlan 10;exit;vlan 20;exit;int g0/0;switchport access vlan 10;int g0/1;switchport access vlan 10;int g0/2;switchport access vlan 20;int g0/3;switchport access vlan 20;exit;int vlan 10;ip address 192.168.10.1 255.255.255.0;no shut;exit;int vlan 20;ip address 192.168.20.1 255.255.255.0;no shut;exit;"+routed(4,"192.168.100.1","255.255.255.252")+ospf);
+  sc(b,"en;conf t;ip routing;"+[30,40,50,60].map((v,i)=>routed(i,"192.168."+v+".1")).join("")+routed(4,"192.168.100.2","255.255.255.252")+ospf);
   sel=a.id;draw();panel();
-  $("msg").textContent="L3スイッチサンプル: PC8台 / VLAN10・20・30・40 / VLAN間ルーティング / L3SW間OSPF (192.168.100.0/30)。";
+  $("msg").textContent="L3スイッチサンプル: 左側 VLAN10・20（SVI） / 右側 no switchport（物理ポートごとに別サブネット） / L3SW間OSPF (192.168.100.0/30)。";
 }
 function sampleShi() {
   devs = [];
