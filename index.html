@@ -1680,6 +1680,8 @@ function el(n, a, p) {
 }
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v);
 const tb = $("tools");
+let activeSample=null;
+function selectSample(key){activeSample=key;tb.querySelectorAll("button[data-sample]").forEach(b=>{const on=b.dataset.sample===key;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});}
 const toolHeading=document.createElement("span");toolHeading.textContent="機器・操作ボタン";toolHeading.style.cssText="display:block;flex-basis:100%;width:100%;font-size:12px;color:var(--sub);line-height:1.4;margin:2px 0 0;";const topTools=document.createElement("div");topTools.style.cssText="display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;width:100%;flex-basis:100%";const deviceTools=document.createElement("div");deviceTools.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1 1 auto;min-width:0";deviceTools.appendChild(toolHeading);topTools.appendChild(deviceTools);tb.appendChild(topTools);
 [["sel", "\u9078\u629E"], ["del", "\u524A\u9664"], ["pc", "PC"], ["sw", "\u30B9\u30A4\u30C3\u30C1"], ["rt", "\u30EB\u30FC\u30BF\u30FC"], ["l3", "L3\u30B9\u30A4\u30C3\u30C1"], ["wa", "モバイルルーター"], ["link", "\u30B1\u30FC\u30D6\u30EB"], ["reset", "\u30EA\u30BB\u30C3\u30C8"]].forEach(([m, l]) => {
   const b = document.createElement("button");
@@ -1734,10 +1736,11 @@ const toolHeading=document.createElement("span");toolHeading.textContent="機器
   [["\u30EB\u30FC\u30BF\u30FC", sampleRouter], ["L3\u30B9\u30A4\u30C3\u30C1", sampleL3], ["IPsec VPN", sampleVpn], ["L2TP VPN", sampleL2tp], ["\u58EB", sampleShi], ["曹", sampleSou], ["VPN VLAN", sampleWaVlan], ["再配送ランダム", sampleRedisRandom], ["\u30E9\u30F3\u30C0\u30E0", randNet]].forEach(([l, f]) => {
     const b = document.createElement("button");
     b.textContent = l;
-    b.dataset.m = "s_" + l;
+    b.dataset.sample = l;
+    b.setAttribute("aria-pressed","false");
     b.onclick = () => {
       f();
-      sel = sel;
+      selectSample(l);
     };
     tb.appendChild(b);
   });
@@ -1827,6 +1830,7 @@ function importTopology(raw) {
   try { applyTopology(x);draw();panel(); }
   catch(e) { applyTopology(previous);draw();panel();throw e; }
   finally { restoringTopology=false; }
+  selectSample(null);
   saveTopology();
 }
 function setupTopologyControls() {
@@ -2353,6 +2357,7 @@ function sampleRouter(q) {
 }
 
 function resetAll() {
+  selectSample(null);
   devs = [];
   links = [];
   nid = 1;
@@ -2678,7 +2683,7 @@ setupTopologyControls();
 setupLayoutPicker();
 let loadedTopology=false;
 try { const raw=localStorage.getItem(SAVE_KEY); if(raw){applyTopology(decodeTopology(raw));loadedTopology=true;} } catch(e){$("saveStatus").textContent="保存データを復元できませんでした";}
-if(!loadedTopology) sampleRouter(1);
+if(!loadedTopology){sampleRouter(1);selectSample("ルーター");}
 draw();
 panel();
 window.addEventListener("pagehide",saveTopology);
