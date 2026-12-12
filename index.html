@@ -473,7 +473,7 @@ function fwd(s, dip, sip, dep = 0) {
   let cur2 = s;
   if (s.t === "sw") return { err: s.name + ": L2\u30B9\u30A4\u30C3\u30C1\u306B\u306FIP\u304C\u3042\u308A\u307E\u305B\u3093", path, hops };
   for (let k = 0; k < 30; k++) {
-    if (owns(cur2, dip)) return { ok: 1, path, sip, hops };
+    if (owns(cur2, dip)) return { ok: 1, path, sip: sip || dip, hops };
     let nh, oi;
     if (cur2.t === "pc") {
       const f = cur2.ifs[0];
