@@ -1413,7 +1413,7 @@ function el(n, a, p) {
 }
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v);
 const tb = $("tools");
-const toolHeading=document.createElement("span");toolHeading.textContent="機器・操作ボタン";toolHeading.style.cssText="display:block;flex-basis:100%;width:100%;font-size:12px;color:var(--sub);line-height:1.4;margin:2px 0 0;";tb.appendChild(toolHeading);
+const toolHeading=document.createElement("span");toolHeading.textContent="機器・操作ボタン";toolHeading.style.cssText="display:block;flex-basis:100%;width:100%;font-size:12px;color:var(--sub);line-height:1.4;margin:2px 0 0;";const topTools=document.createElement("div");topTools.style.cssText="display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;width:100%;flex-basis:100%";const deviceTools=document.createElement("div");deviceTools.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1 1 auto;min-width:0";deviceTools.appendChild(toolHeading);topTools.appendChild(deviceTools);tb.appendChild(topTools);
 [["sel", "\u9078\u629E"], ["del", "\u524A\u9664"], ["pc", "PC"], ["sw", "\u30B9\u30A4\u30C3\u30C1"], ["rt", "\u30EB\u30FC\u30BF\u30FC"], ["l3", "L3\u30B9\u30A4\u30C3\u30C1"], ["wa", "モバイルルーター"], ["link", "\u30B1\u30FC\u30D6\u30EB"], ["reset", "\u30EA\u30BB\u30C3\u30C8"]].forEach(([m, l]) => {
   const b = document.createElement("button");
   b.textContent = l;
@@ -1454,7 +1454,7 @@ const toolHeading=document.createElement("span");toolHeading.textContent="機器
     lf = null;
     draw();
   };
-  tb.appendChild(b);
+  deviceTools.appendChild(b);
 });
 {
   const br = document.createElement("div");
@@ -1565,8 +1565,8 @@ function importTopology(raw) {
 }
 function setupTopologyControls() {
   const row=document.createElement("div");
-  row.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:7px;width:100%;flex-basis:100%;padding-top:6px;border-top:1px solid var(--line)";
-  const label=document.createElement("span");label.textContent="構成管理";label.style.cssText="display:block;flex-basis:100%;width:100%;font-size:12px;color:var(--sub);line-height:1.4;margin:2px 0 0;";row.appendChild(label);
+  row.style.cssText="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:7px;margin-left:auto;max-width:100%;flex:0 1 auto";
+  const label=document.createElement("span");label.textContent="構成管理";label.style.cssText="text-align:right;display:block;flex-basis:100%;width:100%;font-size:12px;color:var(--sub);line-height:1.4;margin:2px 0 0;";row.appendChild(label);
   const button=(name,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=name;b.style.minHeight="44px";b.onclick=fn;row.appendChild(b);};
   button("JSON保存",()=>{
     const url=URL.createObjectURL(new Blob([JSON.stringify(topologySnapshot(),null,2)],{type:"application/json"}));
@@ -1576,13 +1576,13 @@ function setupTopologyControls() {
   button("JSON読込",()=>file.click());
   file.onchange=async()=>{const f=file.files[0];file.value="";if(!f)return;try{if(f.size>20000000)throw Error("ファイルが大きすぎます");const raw=await f.text();decodeTopology(raw);if(!confirm("現在の構成を読み込んだ構成で置き換えますか？"))return;importTopology(raw);$("msg").textContent="構成を読み込みました。";}catch(e){alert("読み込めませんでした: "+e.message);}};
   const status=document.createElement("span");status.id="saveStatus";status.textContent="自動保存 ON";status.style.cssText="font-size:12px;color:var(--sub)";row.appendChild(status);
-  tb.appendChild(row);
+  topTools.appendChild(row);
 }
 function draw() {
   saveTopology();
   document.getElementById("linkDetail").hidden=true;
   cv.innerHTML = "";
-  [...tb.children].forEach((b) => b.classList.toggle("on", b.dataset.m === mode));
+  tb.querySelectorAll("button[data-m]").forEach((b) => b.classList.toggle("on", b.dataset.m === mode));
   const sub2 = css("--sub"), txt = css("--text"), pnl = css("--panel"), acc = css("--acc"), ln = css("--line");
   const adjL = routingAdj(), pillQ = [], used = /* @__PURE__ */ new Set(), RC = { RIP: "#f59e0b", OSPF: "#2563eb", STATIC: "#64748b" }, glow = (l, A, Bb, ox, oy) => {
     const ms = adjL.filter((a) => a.r === A && a.i === l.ia && a.o === Bb && a.oi === l.ib || a.r === Bb && a.i === l.ib && a.o === A && a.oi === l.ia);
