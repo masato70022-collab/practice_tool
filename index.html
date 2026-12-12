@@ -2260,25 +2260,17 @@ function randNet() {
   $("msg").textContent = `\u30E9\u30F3\u30C0\u30E0\u751F\u6210: \u30EB\u30FC\u30BF\u30FC${cnt("rt")}\u53F0 / L3\u30B9\u30A4\u30C3\u30C1${cnt("l3")}\u53F0 / VPN${cnt("wa")}\u53F0 (${proto === "static" ? "\u30B9\u30BF\u30C6\u30A3\u30C3\u30AF" : proto.toUpperCase()})\u3002PC1 \u304B\u3089 ${tg} \u306B Ping \u3057\u3066\u307F\u307E\u3057\u3087\u3046\u3002` + (vt ? ` VPN(${vt === "ipsec" ? "L2TPv3 over IPsec" : "L2TPv3+bridge ieee"}): VPN\u306EPC\u304B\u3089 ${was[0].lan}.12 \u306BPing\u3001VPN\u3067 ${vt === "ipsec" ? "show vpn / show l2tp" : "show l2tp"}\u3002` : "");
 }
 function sampleL3() {
-  devs = [];
-  links = [];
-  nid = 1;
-  mode = "sel";
-  lf = null;
-  const P = (x, y, ip, gw) => {
-    const d = addDev("pc", x, y);
-    d.ifs[0].ip = ip;
-    d.gw = gw;
-    return d;
-  }, p1 = P(60, 80, "192.168.10.10", "192.168.10.1"), p2 = P(60, 205, "192.168.10.11", "192.168.10.1"), p3 = P(60, 330, "192.168.20.10", "192.168.20.1"), a = addDev("l3", 260, 205), b = addDev("l3", 540, 205), p4 = P(740, 125, "192.168.30.10", "192.168.30.1"), p5 = P(740, 285, "192.168.40.10", "192.168.40.1");
-  [[p1, a], [p2, a], [p3, a], [p4, b], [p5, b], [a, b]].forEach(([x, y]) => mkLink(x.id, y.id));
-  const ospf = "router ospf 1;network 192.168.0.0 0.0.255.255 area 0;end";
-  sc(a, "en;conf t;int g0/0;switchport access vlan 10;int g0/1;switchport access vlan 10;int g0/2;switchport access vlan 20;int g0/3;no switchport;ip address 192.168.100.1 255.255.255.252;no shut;int vlan 10;ip address 192.168.10.1 255.255.255.0;no shut;int vlan 20;ip address 192.168.20.1 255.255.255.0;no shut;" + ospf);
-  sc(b, "en;conf t;int g0/0;switchport access vlan 30;int g0/1;switchport access vlan 40;int g0/2;no switchport;ip address 192.168.100.2 255.255.255.252;no shut;int vlan 30;ip address 192.168.30.1 255.255.255.0;no shut;int vlan 40;ip address 192.168.40.1 255.255.255.0;no shut;" + ospf);
-  sel = a.id;
-  draw();
-  panel();
-  $("msg").textContent = "L3\u30B9\u30A4\u30C3\u30C1\u30B5\u30F3\u30D7\u30EB: \u5404L3SW\u3067VLAN\u3054\u3068\u306BSVI\u3092\u4F5C\u308AVLAN\u9593\u30EB\u30FC\u30C6\u30A3\u30F3\u30B0\u3001L3SW\u9593\u306F no switchport \u306E\u30EB\u30FC\u30C6\u30C3\u30C9\u30DD\u30FC\u30C8(192.168.100.0/30)+OSPF\u3002PC1(VLAN10)\u304B\u3089 PC3(192.168.20.10)\u30FBPC4(192.168.30.10)\u306BPing\u3001show ip route / show vlan brief\u3002";
+  devs=[];links=[];nid=1;mode="sel";lf=null;
+  const P=(x,y,ip,gw)=>{const d=addDev("pc",x,y);d.ifs[0].ip=ip;d.gw=gw;return d;};
+  const left=[],right=[];
+  for(let i=0;i<4;i++){const v=i<2?10:20;left.push(P(60,65+i*100,"192.168."+v+"."+(10+i%2),"192.168."+v+".1"));}
+  for(let i=0;i<4;i++){const v=i<2?30:40;right.push(P(740,65+i*100,"192.168."+v+"."+(10+i%2),"192.168."+v+".1"));}
+  const a=addDev("l3",260,215),b=addDev("l3",540,215);
+  left.forEach(p=>mkLink(p.id,a.id));right.forEach(p=>mkLink(p.id,b.id));mkLink(a.id,b.id);
+  const cfg=(v1,v2,ip)=>"en;conf t;int g0/0;switchport access vlan "+v1+";int g0/1;switchport access vlan "+v1+";int g0/2;switchport access vlan "+v2+";int g0/3;switchport access vlan "+v2+";int g0/4;no switchport;ip address "+ip+" 255.255.255.252;no shut;int vlan "+v1+";ip address 192.168."+v1+".1 255.255.255.0;no shut;int vlan "+v2+";ip address 192.168."+v2+".1 255.255.255.0;no shut;router ospf 1;network 192.168.0.0 0.0.255.255 area 0;end";
+  sc(a,cfg(10,20,"192.168.100.1"));sc(b,cfg(30,40,"192.168.100.2"));
+  sel=a.id;draw();panel();
+  $("msg").textContent="L3スイッチサンプル: PC8台 / VLAN10・20・30・40 / VLAN間ルーティング / L3SW間OSPF (192.168.100.0/30)。";
 }
 function sampleShi() {
   devs = [];
