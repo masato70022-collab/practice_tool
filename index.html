@@ -1528,8 +1528,10 @@ function draw() {
   cv.innerHTML = "";
   [...tb.children].forEach((b) => b.classList.toggle("on", b.dataset.m === mode));
   const sub2 = css("--sub"), txt = css("--text"), pnl = css("--panel"), acc = css("--acc"), ln = css("--line");
-  const adjL = routingAdj(), pillQ = [], used = /* @__PURE__ */ new Set(), RC = { RIP: "#f59e0b", OSPF: "#2563eb" }, glow = (l, A, Bb, ox, oy) => {
+  const adjL = routingAdj(), pillQ = [], used = /* @__PURE__ */ new Set(), RC = { RIP: "#f59e0b", OSPF: "#2563eb", STATIC: "#64748b" }, glow = (l, A, Bb, ox, oy) => {
     const ms = adjL.filter((a) => a.r === A && a.i === l.ia && a.o === Bb && a.oi === l.ib || a.r === Bb && a.i === l.ib && a.o === A && a.oi === l.ia);
+    const fa=A.ifs[l.ia], fb=Bb.ifs[l.ib];
+    if(A.t==="rt" && Bb.t==="rt" && ok(fa) && ok(fb) && NET(fa.ip,fa.mask)===NET(fb.ip,fb.mask) && (A.st.some(s=>s.nh===fb.ip)||Bb.st.some(s=>s.nh===fa.ip))) ms.push({k:"STATIC"});
     if (!ms.length) return;
     ms.forEach((a) => used.add(a));
     const ks = [...new Set(ms.map((a) => a.k))];
@@ -2130,24 +2132,24 @@ function ipsecCfg(wan, peerWan, lo, peerLo, psk) {
 
 function sampleRedisRandom() {
   devs=[]; links=[]; nid=1; mode="sel"; lf=null;
-  const n=4+Math.floor(Math.random()*3);
+  const n=4;
   const protocols=["static","rip","ospf"];
   for(let i=2;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [protocols[i],protocols[j]]=[protocols[j],protocols[i]];}
   const edges=protocols.slice();
-  while(edges.length<n-1){const j=Math.floor(Math.random()*edges.length);edges.splice(j,0,edges[j]);}
   const base=20+Math.floor(Math.random()*150);
-  const rs=Array.from({length:n},(_,i)=>addDev("rt",90+i*620/(n-1),220+(i%2?1:-1)*(25+Math.random()*45)));
+  const rs=Array.from({length:n},(_,i)=>addDev("rt",150+i*500/(n-1),220+(i%2?1:-1)*(15+Math.random()*25)));
   const cfg=rs.map(()=>[]), nets=rs.map(()=>({rip:[],ospf:[]}));
   const iface=(i,port,ip,mask)=>cfg[i].push("int g0/"+port,"ip address "+ip+" "+mask,"no shut","exit");
   const lan=rs.map((_,i)=>"192.168."+(base+i));
   const pcs=[];
   rs.forEach((r,i)=>{
-    const p=addDev("pc",r.x,i%2?385:55); p.ifs[0].ip=lan[i]+".10";p.ifs[0].mask="255.255.255.0";p.gw=lan[i]+".1";pcs.push(p);
+    if(i!==0 && i!==n-1)return;
+    const p=addDev("pc",i===0?35:765,r.y); p.ifs[0].ip=lan[i]+".10";p.ifs[0].mask="255.255.255.0";p.gw=lan[i]+".1";pcs.push(p);
     mkLink(r.id,p.id);iface(i,0,lan[i]+".1","255.255.255.0");
   });
-  const port=rs.map(()=>1), trans=[];
+  const port=rs.map((_,i)=>i===0||i===n-1?1:0), trans=[];
   edges.forEach((proto,i)=>{
-    const net=(proto==="rip"?"10.":proto==="ospf"?"172.20.":"192.0.")+(proto==="rip"?base+"."+(i+1):i+1), left=net+".1",right=net+".2";
+    const net=(proto==="rip"?"10.":proto==="ospf"?"172.20.":"192.0.2.")+(proto==="rip"?base+"."+(i+1):i+1), left=net+".1",right=net+".2";
     mkLink(rs[i].id,rs[i+1].id);iface(i,port[i]++,left,"255.255.255.252");iface(i+1,port[i+1]++,right,"255.255.255.252");
     trans.push({net,left,right,proto});
     if(proto!=="static"){nets[i][proto].push(net+".0");nets[i+1][proto].push(net+".0");}
@@ -2155,17 +2157,17 @@ function sampleRedisRandom() {
   // Static segments use explicit routes across their adjacent next hop.
   trans.forEach((e,i)=>{
     if(e.proto!=="static")return;
-    for(let j=i+1;j<n;j++)cfg[i].push("ip route "+lan[j]+".0 255.255.255.0 "+e.right);
-    for(let j=0;j<=i;j++)cfg[i+1].push("ip route "+lan[j]+".0 255.255.255.0 "+e.left);
+    for(let j=n-1;j<n;j++)cfg[i].push("ip route "+lan[j]+".0 255.255.255.0 "+e.right);
+    for(let j=0;j<1;j++)cfg[i+1].push("ip route "+lan[j]+".0 255.255.255.0 "+e.left);
   });
   rs.forEach((r,i)=>{
     const rip=nets[i].rip.length>0, ospf=nets[i].ospf.length>0;
-    if(rip){cfg[i].push("router rip","version 2","no auto-summary","network 10.0.0.0","network "+lan[i]+".0","redistribute static");if(ospf)cfg[i].push("redistribute ospf");cfg[i].push("exit");}
-    if(ospf){cfg[i].push("router ospf 1");nets[i].ospf.forEach(net=>cfg[i].push("network "+net+" 0.0.0.3 area 0"));cfg[i].push("network "+lan[i]+".0 0.0.0.255 area 0","redistribute static subnets");if(rip)cfg[i].push("redistribute rip subnets");cfg[i].push("exit");}
+    if(rip){cfg[i].push("router rip","version 2","no auto-summary","network 10.0.0.0","redistribute static");if(i===0||i===n-1)cfg[i].push("network "+lan[i]+".0");if(ospf)cfg[i].push("redistribute ospf");cfg[i].push("exit");}
+    if(ospf){cfg[i].push("router ospf 1");nets[i].ospf.forEach(net=>cfg[i].push("network "+net+" 0.0.0.3 area 0"));if(i===0||i===n-1)cfg[i].push("network "+lan[i]+".0 0.0.0.255 area 0");cfg[i].push("redistribute static subnets");if(rip)cfg[i].push("redistribute rip subnets");cfg[i].push("exit");}
     sc(r,"en;conf t;"+cfg[i].join(";")+";end");
   });
   sel=rs[0].id;draw();panel();
-  $("msg").textContent="再配送ランダム: "+n+"台のルーター / "+n+"台のPC ｜ "+edges.map(x=>x.toUpperCase()).join(" → ")+" ｜ PC間のPingで確認。";
+  $("msg").textContent="再配送ランダム: "+n+"台のルーター / 2台のPC ｜ "+edges.map(x=>x.toUpperCase()).join(" → ")+" ｜ PC間のPingで確認。";
 }
 
 function sampleSou() {
