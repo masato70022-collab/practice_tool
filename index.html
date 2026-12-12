@@ -51,14 +51,35 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 @keyframes vpnflow{to{stroke-dashoffset:-28}}.vf{stroke-dasharray:8 6;animation:vpnflow .8s linear infinite}
 @keyframes vpnBody{0%,100%{fill:#1745a8}50%{fill:#c5edff}}.vpn-body{animation:none;fill:#1745a8}@media(prefers-reduced-motion:reduce){.vpn-body{animation:none}}
 .appHeader{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}.appTitle{min-width:0;overflow-wrap:anywhere}.headerTopology{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;margin-left:auto;max-width:100%;font-size:11px;font-weight:400}.headerTopology button{font-size:inherit;white-space:nowrap;min-height:26px;padding:3px 6px}.headerTopology input[hidden]{display:none}@media(max-width:600px){.headerTopology{font-size:11px;gap:4px}.headerTopology button{min-height:32px;padding:3px 6px}.appHeader{padding:8px 10px}.headerTopology{max-width:100%}}
+
+.layoutPicker{display:flex;align-items:center;gap:5px;margin:0;font-weight:400}.layoutPicker select{font:inherit;font-size:16px;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:4px}
+#mobileNav{display:none}
+:root[data-layout="pc"] .wrap{grid-template-columns:minmax(400px,1fr) 400px;min-width:820px}
+:root[data-layout="pc"] #cw{overflow:visible;border:0}
+:root[data-layout="pc"] #cw #cv{width:100%;min-width:0;border:1px solid var(--line);border-radius:8px}
+:root[data-layout="pc"] .con{height:340px}
+:root[data-layout="pc"] .zoomb{display:none}
+:root[data-layout="mobile"] .wrap{grid-template-columns:1fr}
+:root[data-layout="mobile"] #cw{overflow-x:auto;overflow-y:hidden}
+:root[data-layout="mobile"] #cw:not(.fit) #cv{width:760px;min-width:760px}
+:root[data-layout="mobile"] #cw.fit #cv{width:100%;min-width:0}
+:root[data-layout="mobile"] .zoomb{display:inline-block}
+:root[data-layout="mobile"] button{min-height:44px}
+:root[data-layout="mobile"] .pl input{font-size:16px}
+:root[data-layout="mobile"] .con{height:45vh}
+:root[data-layout="mobile"] body{padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))}
+:root[data-layout="mobile"] #mobileNav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:50;gap:6px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line)}
+#mobileNav button{flex:1}
+:root[data-layout="mobile"][data-tab="net"] #pn,:root[data-layout="mobile"][data-tab="net"] #tools,:root[data-layout="mobile"][data-tab="cli"] #networkPane,:root[data-layout="mobile"][data-tab="tools"] #pn,:root[data-layout="mobile"][data-tab="tools"] #cw,:root[data-layout="mobile"][data-tab="tools"] #msg{display:none}
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
-<header class="appHeader"><div class="appTitle">システム練成ツール<small>IOS風CLI / スタティック・RIP・OSPF・再配送・ACL</small></div></header>
-<div class="wrap"><div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
+<header class="appHeader"><div class="appTitle">システム練成ツール<small>IOS風CLI / スタティック・RIP・OSPF・再配送・ACL</small></div><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label></header>
+<div class="wrap"><div id="networkPane"><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
 <div id="linkDetail" hidden style="border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:12px;position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;box-shadow:0 6px 24px rgba(0,0,0,.35);margin:0;font-size:14px;"></div><div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで2台を順にクリックすると、ルーターは空いている Gi0/0〜0/3 から順に使います。</div></div>
 <div class="box" id="pn">機器をクリックして選択</div></div>
 
+<nav id="mobileNav" aria-label="画面切替"><button data-tab="net">構成図</button><button data-tab="cli">CLI・設定</button><button data-tab="tools">機器・サンプル</button></nav>
 <script>
 /* オフライン対応: 初回に開いたあと、ホーム画面のアイコンから圏外でも起動できます */
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
@@ -2055,7 +2076,7 @@ cv.addEventListener("pointermove", (e) => {
   draw();
 });
 addEventListener("pointerup", () => {
-  if (drag && !drag.mv && drag.was && innerWidth <= 900) $("pn").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (drag && !drag.mv && drag.was) {if(document.documentElement.dataset.layout==="mobile")setLayoutTab("cli");else if(document.documentElement.dataset.layout!=="pc"&&innerWidth<=900)$("pn").scrollIntoView({behavior:"smooth",block:"start"});}
   drag = null;
 });
 addEventListener("pointercancel", () => {
@@ -2558,7 +2579,20 @@ function sampleVpn() {
   panel();
   $("msg").textContent = "IPsec\u30B5\u30F3\u30D7\u30EB (L2TP over IPsec): IKE/IPsec\u306E\u5BFE\u5411\u306FWAN(192.168.101.2 \u21D4 192.168.102.2)\u3001IPsec\u3067\u5B88\u308B\u901A\u4FE1\u3068L2TP\u306Esource/peer\u306F\u30EB\u30FC\u30D7\u30D0\u30C3\u30AF(172.16.24.1 \u21D4 172.16.24.2)\u3002PC1\u304B\u3089 192.168.10.11 \u306BPing\u3001VPN\u3067 show vpn / show l2tp / show run\u3002";
 }
+function setLayoutTab(tab){
+ const root=document.documentElement;root.dataset.tab=tab;
+ document.querySelectorAll("#mobileNav button").forEach(b=>{const on=b.dataset.tab===tab;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});
+}
+function setupLayoutPicker(){
+ const root=document.documentElement,picker=$("layoutMode"),key="practice_tool.layout.v2";
+ let value="standard";try{const v=localStorage.getItem(key);if(["standard","pc","mobile"].includes(v))value=v;}catch(e){}
+ const apply=v=>{root.dataset.layout=v;picker.value=v;setLayoutTab("net");};
+ apply(value);
+ picker.onchange=()=>{apply(picker.value);try{localStorage.setItem(key,picker.value);}catch(e){}};
+ document.querySelectorAll("#mobileNav button").forEach(b=>b.onclick=()=>setLayoutTab(b.dataset.tab));
+}
 setupTopologyControls();
+setupLayoutPicker();
 let loadedTopology=false;
 try { const raw=localStorage.getItem(SAVE_KEY); if(raw){applyTopology(decodeTopology(raw));loadedTopology=true;} } catch(e){$("saveStatus").textContent="保存データを復元できませんでした";}
 if(!loadedTopology) sampleRouter(1);
