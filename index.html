@@ -1135,7 +1135,7 @@ cmd("o", "no network * * area *", (r, a) => {
   r.ospf.nets = r.ospf.nets.filter((s) => !(s.n === I(a[0]) && s.w === I(a[1])));
 });
 function redLine(r,x,ospf){
-  return " redistribute "+x.s+(x.pid?" "+x.pid:"")+(x.m!=null?" metric "+x.m:"")+(ospf?" metric-type "+(x.ty||2)+(x.subnets!==false?" subnets":""):"");
+  return " redistribute "+x.s+(x.pid?" "+x.pid:"")+(x.m!=null?" metric "+x.m:"")+(ospf?((x.ty===1||x.explicitType===true)?" metric-type "+(x.ty||2):"")+(x.subnets!==false?" subnets":""):"");
 }
 function redActive(r,x){return x.s!=="ospf"||!x.pid||String(r.ospf?.pid)===String(x.pid);}
 cmd("ro", "redistribute **", (r,a)=>{
@@ -1153,7 +1153,7 @@ cmd("ro", "redistribute **", (r,a)=>{
     else if(k==="subnets"&&ospf)subnets=true;
     else return "% Invalid redistribution option";
   }
-  const P=RP(r);P.redis=P.redis.filter(x=>x.s!==s);P.redis.push({s,pid,m,ty,subnets:r.wa?true:subnets});
+  const P=RP(r);P.redis=P.redis.filter(x=>x.s!==s);P.redis.push({s,pid,m,ty,explicitType:seen.has("metric-type"),subnets:r.wa?true:subnets});
 });
 cmd("ro","no redistribute **",(r,a)=>{
   const P=RP(r),s=a[0];if(!s)return "% Incomplete command";
