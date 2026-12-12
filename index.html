@@ -32,52 +32,6 @@ button.rst{background:#dc2626;color:#fff;border-color:#dc2626;font-weight:600}
 button.rst:hover{background:#b91c1c;border-color:#b91c1c}
 button.rst.arm{background:#7f1d1d;border-color:#7f1d1d;animation:rstp .7s ease-in-out infinite alternate}
 @keyframes rstp{to{opacity:.7}}
-#cv{width:100%;aspect-ratio:800/440;background:var(--cv);border:1px solid var(--line);border-radius:8px;touch-action:pan-x pan-y pinch-zoom;display:block}
-.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px}
-label{display:block;font-size:12px;color:var(--sub);margin-top:6px}
-input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--text)}
-.con{height:340px;overflow:auto;margin-top:8px;background:#0b1117;color:#d6e2ee;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;padding:6px;border-radius:6px 6px 0 0}
-.pl{display:flex;background:#0b1117;border-radius:0 0 6px 6px;padding:0 6px 6px;color:#7ee0a0;font:12px ui-monospace,Menlo,Consolas,monospace}
-.pl span{white-space:nowrap;padding-top:4px}.pl input{background:#0b1117;color:#d6e2ee;border:0;font:inherit;flex:1;min-width:0;outline:0}
-.hint{font-size:12px;color:var(--sub);margin-top:6px}
-.qk{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.qk button{padding:4px 9px;font-size:12px}
-.wrap>div{min-width:0}.zoomb{display:none}
-.wrap{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
-@media(max-width:900px){.wrap{padding-top:8px;padding-bottom:8px}header small{display:none}
- #cw{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:8px}
- #cv{border:0;border-radius:0}#cw:not(.fit) #cv{width:760px;min-width:760px}#cw.fit #cv{width:100%;min-width:0}
- .con{height:min(260px,38vh)}input,.pl input{font-size:16px}button{min-height:38px;padding:5px 10px;font-size:13px}.qk button{min-height:36px}.tools{gap:5px}.zoomb{display:inline-block;border-style:dashed}}
-@keyframes vpnflow{to{stroke-dashoffset:-28}}.vf{stroke-dasharray:8 6;animation:vpnflow .8s linear infinite}
-@keyframes ledb{50%{opacity:.25}}.led{animation:ledb 1.2s ease-in-out infinite}
-</style></head><body>
-<noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
-
-<header>システム練成ツール<small>IOS風CLI / スタティック・RIP・OSPF・再配送・ACL</small></header>
-<div class="wrap"><div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
-<div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで2台を順にクリックすると、ルーターは空いている Gi0/0〜0/3 から順に使います。</div></div>
-<div class="box" id="pn">機器をクリックして選択</div></div>
-
-<meta name="claude:search" content="ルーター・L3スイッチ・WA(VPNルータ)・PCをつないでIOS風CLIで設定するネットワーク学習用シミュレーター。RIP/OSPF/スタティック、VLAN、L2TPv3、IPsec、bridge ieeeに対応し、サンプルとランダム構成を備えます。Packet Tracerのような教育用ツール。">
-<style>
-:root{--bg:#f4f6f9;--panel:#fff;--text:#1d2733;--sub:#5b6a7a;--line:#c5ced8;--acc:#0a7cff;--ok:#1a9b4b;--cv:#fbfcfe;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171d;--panel:#1b232c;--text:#e6ebf0;--sub:#93a1b0;--line:#34414e;--acc:#4da3ff;--ok:#4cd07d;--cv:#161d25;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#12171d;--panel:#1b232c;--text:#e6ebf0;--sub:#93a1b0;--line:#34414e;--acc:#4da3ff;--ok:#4cd07d;--cv:#161d25;color-scheme:dark}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%}button{-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
-input,select,textarea{font-size:16px}
-@supports not (aspect-ratio:1/1){#cv{height:min(55vw,440px)}}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
-header{padding:10px 14px;font-weight:700;border-bottom:1px solid var(--line);background:var(--panel)}
-header small{font-weight:400;color:var(--sub);margin-left:8px}
-.wrap{display:grid;grid-template-columns:1fr 400px;gap:10px;padding:10px}
-@media(max-width:900px){.wrap{grid-template-columns:1fr}}
-.tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
-button{font:inherit;padding:6px 11px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:6px;cursor:pointer}
-button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
-button.rst{background:#dc2626;color:#fff;border-color:#dc2626;font-weight:600}
-button.rst:hover{background:#b91c1c;border-color:#b91c1c}
-button.rst.arm{background:#7f1d1d;border-color:#7f1d1d;animation:rstp .7s ease-in-out infinite alternate}
-@keyframes rstp{to{opacity:.7}}
 #cv{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;width:100%;aspect-ratio:800/440;background:var(--cv);border:1px solid var(--line);border-radius:8px;touch-action:none;display:block}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px}
 label{display:block;font-size:12px;color:var(--sub);margin-top:6px}
@@ -102,6 +56,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 <div class="wrap"><div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
 <div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで2台を順にクリックすると、ルーターは空いている Gi0/0〜0/3 から順に使います。</div></div>
 <div class="box" id="pn">機器をクリックして選択</div></div>
+
 <script>
 /* オフライン対応: 初回に開いたあと、ホーム画面のアイコンから圏外でも起動できます */
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
