@@ -151,7 +151,7 @@ function mkLink(a, b) {
   links.push({ a, b, ia, ib });
   return 1;
 }
-const pm = (f) => f.mode || "access", pv = (f) => f.vlan ?? 1, carries = (f, v) => pm(f) === "trunk" ? !f.allow || f.allow.includes(v) : pv(f) === v, isL2 = (d, q) => d.t === "sw" || !!(d.ifs[q] && d.ifs[q].sw);
+const pm = (f) => f.mode || "access", pv = (f) => f.vlan ?? 1, carries = (f, v) => pm(f) === "trunk" ? !f.allow || f.allow.includes(v) : pv(f) === v, isL2 = (d, q) => d.t === "sw" || !!(d.ifs[q] && (d.ifs[q].sw || Object.keys(d.ifs[q].tagVlans||{}).length));
 let tdep = 0;
 const tsrcIp = (D, f) => f.tsrcIx != null ? (D.ifs[f.tsrcIx] || {}).ip || "" : f.tsrc || "", srcIx = (r, s) => {
   let m = /^(?:loopback|lo)(\d+)(?:\.\d+)?$/i.exec(s);
@@ -211,7 +211,13 @@ function reach(d, i) {
     const f = D.ifs[p], tag = !!f && isL2(D, p) && pm(f) === "trunk";
     if (f && f.tun) {
       const t = l2s(D, f);
-      if (t.ok) q.push([t.B.id, t.bp, [...path, ...t.u.path.slice(1, -1)], false, v]);
+      if(t.ok){
+        const remote=t.B.ifs[t.bp], map=f.tagVlans||{}, tagged=Object.keys(map).length>0;
+        if(tagged){
+          const entry=Object.entries(map).find(([n])=>waVlanDomain(D,+n)===v);
+          if(entry){const dest=Object.entries(remote.tagVlans||{}).find(([,id])=>id===entry[1]);if(dest)q.push([t.B.id,t.bp,[...path,...t.u.path.slice(1,-1)],"wa-tag",waVlanDomain(t.B,+dest[0])]);}
+        }else if(!Object.keys(remote.tagVlans||{}).length)q.push([t.B.id,t.bp,[...path,...t.u.path.slice(1,-1)],false,v]);
+      }
       return;
     }
     links.forEach((l) => {
@@ -222,7 +228,7 @@ function reach(d, i) {
   if (i >= 100) {
     const v = d.wa && d.ifs[i].bg ? 900+d.ifs[i].bg : i - 100;
     d.ifs.forEach((f, p) => {
-      if (p < 100 && isL2(d, p) && carries(f, v)) send(d, p, v, [d.id]);
+      if (p < 100 && isL2(d, p) && waCarries(d,f,v)) send(d, p, v, [d.id]);
     });
   } else send(d, i, 0, [d.id]);
   while (q.length) {
@@ -230,7 +236,8 @@ function reach(d, i) {
     if (isL2(X, xp)) {
       const f = X.ifs[xp];
       let w;
-      if (tag) {
+      if(tag==="wa-tag") w=v;
+      else if (tag) {
         if (pm(f) !== "trunk" || !carries(f, v)) continue;
         w = v;
       } else w = pm(f) === "trunk" ? 1 : pv(f);
@@ -241,7 +248,7 @@ function reach(d, i) {
       if (X.ifs[100 + w]) res.push({ d: X, i: 100 + w, path: pp });
       if(X.wa) X.ifs.forEach((g,j)=>{if(j>=100 && j<116 && g.bg && 900+g.bg===w) res.push({d:X,i:j,path:pp});});
       X.ifs.forEach((g, p) => {
-        if (p < 100 && p !== xp && isL2(X, p) && carries(g, w)) send(X, p, w, pp);
+        if (p < 100 && p !== xp && isL2(X, p) && waCarries(X,g,w)) send(X, p, w, pp);
       });
     } else if (!tag && X !== d) res.push({ d: X, i: xp, path: [...path, x] });
   }
@@ -655,6 +662,7 @@ cmd("up", "show running-config", (r) => {
     say(r, "interface " + IF[i]);
     if(r.wa && i===999) Object.entries(r.waVlans||{}).forEach(([n,p])=>say(r," vlan-type port VLAN"+n+" port "+p.join(" ")));
     if (f.tun) {
+      Object.entries(f.tagVlans||{}).forEach(([n,id])=>say(r," vlan-type tagged VLAN"+n+" tag-id "+id));
       if (f.enc) say(r, " l2tp encapsulation " + f.enc);
       if (f.tsrcIx != null) say(r, " l2tp source " + IF[f.tsrcIx]);
       else if (f.tsrc) say(r, " l2tp source " + f.tsrc);
@@ -739,6 +747,22 @@ function mkIf(r, k, n) {
     mk(100 + n, { svi: n });
   } else return "% Invalid interface";
 }
+function waVlanDomain(r,n){return r.ifs[100+n]?.bg?900+r.ifs[100+n].bg:n;}
+function waCarries(r,f,v){return Object.keys(f.tagVlans||{}).length?Object.keys(f.tagVlans).some(n=>waVlanDomain(r,+n)===v):carries(f,v);}
+cmd("i","vlan-type tagged * tag-id *",(r,a)=>{
+  const f=cf(r),m=/^vlan(\d+)$/i.exec(a[0]),n=m?+m[1]:-1,id=+a[1];
+  if(!r.wa||!f.tun)return "% L2TP interface only";
+  if(n<0||n>15||!r.ifs[100+n]||!Number.isInteger(id)||id<1||id>4094)return "% Invalid VLAN or tag-id";
+  if(f.bg||f.ip)return "% Remove IP address / bridge first";
+  const map=f.tagVlans||(f.tagVlans={});
+  if(Object.entries(map).some(([k,v])=>+k!==n&&v===id))return "% Duplicate tag-id";
+  map[n]=id;
+});
+cmd("i","no vlan-type tagged *",(r,a)=>{
+  const f=cf(r),m=/^vlan(\d+)$/i.exec(a[0]);
+  if(!r.wa||!f.tun||!m)return "% Invalid VLAN";
+  if(f.tagVlans)delete f.tagVlans[+m[1]];
+});
 function syncWaPorts(r) {
   const map=r.waVlans||{}, active=Object.keys(map).length>0;
   for(let p=1;p<=4;p++){
@@ -865,6 +889,7 @@ cmd("i", "bridge ieee *", (r, a) => {
   if (!r.ieee) return "% bridge ieee \u304C\u7121\u52B9\u3067\u3059 (bridge ieee enable \u3092\u5148\u306B\u8A2D\u5B9A)";
   if (!(n >= 1 && n < 10)) return "% bridge\u756A\u53F7\u306F1-9";
   if (f.ip) return "% IP\u30A2\u30C9\u30EC\u30B9\u3092\u524A\u9664\u3057\u3066\u304B\u3089\u8A2D\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044";
+  if(Object.keys(f.tagVlans||{}).length)return "% Remove tagged VLAN assignments first";
   if(r.wa && f.svi===899 && Object.keys(r.waVlans||{}).length)return "% Remove port VLAN assignments first";
   r.br = r.br || {};
   r.br[n] = 1;
