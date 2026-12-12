@@ -2406,14 +2406,14 @@ function sampleSou() {
   sc(r2,"en;conf t;"+ia(0,"192.168.102.2")+ia(1,"192.168.103.1")+"router rip;version 2;no auto-summary;network 192.168.102.0;redistribute ospf 1 metric 1;exit;router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute rip subnets;end");
   sc(sw,"en;conf t;ip routing;int g0/0;no switchport;ip address 192.168.103.2 255.255.255.252;no shut;int g0/1;no switchport;ip address 192.168.104.1 255.255.255.252;no shut;int g0/2;no switchport;ip address 192.168.105.1 255.255.255.252;no shut;router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute connected subnets;end");
   const wan=(ip,gw,lo)=>`en;conf t;int GigaEthernet0.0;ip address ${ip}/30;no shut;ip route default ${gw};int loopback0.0;ip address ${lo}/32;exit;bridge ieee enable;bridge irb enable;`;
-  const l2=(n,peer,group)=>`int l2tp${n};l2tp source loopback0.0;l2tp peer ${peer};l2tp encapsulation l2tpv3;bridge ieee ${group};no shut;exit;`;
+  const l2=(n,peer,group)=>`int VLAN${group};no ip address;bridge ieee ${group+1};no shut;exit;int VLAN${group+10};no ip address;bridge ieee ${group+1};no shut;exit;int l2tp${n};vlan-type tagged VLAN${group+10} tag-id ${group*10};l2tp source loopback0.0;l2tp peer ${peer};l2tp encapsulation l2tpv3;no shut;exit;`;
   const ip2=(...args)=>ipsecCfg(...args).replace(/IPsec0/g,"IPsec1");
   sc(a,wan("192.168.101.2","192.168.101.1","172.16.24.1")+ipsecCfg("192.168.101.2","192.168.104.2","172.16.24.1","172.16.24.2")+ip2("192.168.101.2","192.168.105.2","172.16.24.1","172.16.24.3")+l2(0,"172.16.24.2",1)+l2(1,"172.16.24.3",2)+"led vpn l2tp;end");
   sc(b,wan("192.168.104.2","192.168.104.1","172.16.24.2")+ipsecCfg("192.168.104.2","192.168.101.2","172.16.24.2","172.16.24.1")+l2(0,"172.16.24.1",1)+"led vpn l2tp;end");
   sc(c,wan("192.168.105.2","192.168.105.1","172.16.24.3")+ipsecCfg("192.168.105.2","192.168.101.2","172.16.24.3","172.16.24.1")+l2(0,"172.16.24.1",2)+"led vpn l2tp;end");
-  sc(a,"en;conf t;interface VLAN10;bridge ieee 1;exit;interface VLAN11;bridge ieee 2;exit;interface GigaEthernet1.0;vlan-type port VLAN10 port 1;vlan-type port VLAN11 port 2;end");
-  sc(b,"en;conf t;interface VLAN10;bridge ieee 1;exit;interface GigaEthernet1.0;vlan-type port VLAN10 port 1;end");
-  sc(c,"en;conf t;interface VLAN11;bridge ieee 2;exit;interface GigaEthernet1.0;vlan-type port VLAN11 port 1;end");
+  sc(a,"en;conf t;interface GigaEthernet1.0;no ip address;vlan-type port VLAN1 port 1;vlan-type port VLAN2 port 2;no shut;end");
+  sc(b,"en;conf t;interface GigaEthernet1.0;no ip address;vlan-type port VLAN1 port 1;no shut;end");
+  sc(c,"en;conf t;interface GigaEthernet1.0;no ip address;vlan-type port VLAN2 port 1;no shut;end");
   sel=a.id; draw(); panel();
   $("msg").textContent="曹サンプル: RIP / OSPF / VLAN / L2TP over IPsec（一対多）。PC1↔PC3、PC2↔PC4で疎通を確認。";
 }
