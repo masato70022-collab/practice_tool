@@ -1787,7 +1787,7 @@ function panel() {
     ci.value = v;
     key("Enter");
   };
-  [["Tab", () => key("Tab")], ["\u2191", () => key("ArrowUp")], ["?", () => go(ci.value.trimEnd() + " ?")], ...d.t !== "pc" ? ["show run"].map((c) => [c, () => go(c)]) : []].forEach(([l, f]) => {
+  [["Tab", () => key("Tab")], ["\u2191", () => key("ArrowUp")], ["?", () => go(ci.value.trimEnd() + " ?")], ...d.t !== "pc" ? ["show run"].map((c) => [c, () => go("ciorvabdef".includes(d.mode) ? "do " + c : c)]) : []].forEach(([l, f]) => {
     const b = document.createElement("button");
     b.textContent = l;
     b.onpointerdown = (e) => e.preventDefault();
