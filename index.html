@@ -72,8 +72,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 #mobileNav button{flex:1}
 :root[data-layout="mobile"][data-tab="net"] #pn,:root[data-layout="mobile"][data-tab="cli"] #networkPane{display:none}
 :root[data-layout="mobile"] #cw{max-height:65vh;overflow:auto;touch-action:none}
-:root[data-layout="mobile"] #cw #cv{width:var(--pinch-width,760px);height:auto;min-width:0;max-width:none;touch-action:none}
-:root[data-layout="mobile"] #cw.fit #cv{width:var(--pinch-width,100%)}
+:root[data-layout="mobile"] #cw #cv,:root[data-layout="mobile"] #cw.fit #cv{width:var(--pinch-width,100%);height:auto;min-width:0;max-width:none;touch-action:none}
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
@@ -1745,6 +1744,7 @@ const toolHeading=document.createElement("span");toolHeading.textContent="機器
   zb.textContent = "\u{1F50D} \u5168\u4F53\u8868\u793A";
   zb.title = "\u56F3\u306E\u62E1\u5927/\u5168\u4F53\u8868\u793A\u3092\u5207\u308A\u66FF\u3048";
   zb.onclick = () => {
+    if(mobileLayout()){resetMobileZoom();return;}
     $("cw").style.removeProperty("--pinch-width");
     const f = $("cw").classList.toggle("fit");
     zb.textContent = f ? "\u{1F50D} \u62E1\u5927\u8868\u793A" : "\u{1F50D} \u5168\u4F53\u8868\u793A";
@@ -2055,6 +2055,11 @@ function down(d, e) {
 let pan = null;
 let pinch=null,pinchBlocked=false;
 const mobileLayout=()=>document.documentElement.dataset.layout==="mobile";
+function resetMobileZoom(){
+ const cw=$("cw");cw.style.removeProperty("--pinch-width");cw.scrollLeft=0;cw.scrollTop=0;
+ const b=document.querySelector(".zoomb");if(b){b.textContent="全体表示";b.title="構成図を全体表示に戻す";}
+ pinch=null;pinchBlocked=false;
+}
 function pinchGeometry(t){const a=t[0],b=t[1];return {distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2};}
 function pinchWidth(base,ratio,min){return Math.max(min,Math.min(Math.max(min,3200),base*ratio));}
 function startPinch(t){
@@ -2626,7 +2631,12 @@ function setLayoutTab(tab){
 function setupLayoutPicker(){
  const root=document.documentElement,picker=$("layoutMode"),key="practice_tool.layout.v2";
  let value="standard";try{const v=localStorage.getItem(key);if(["standard","pc","mobile"].includes(v))value=v;}catch(e){}
- const apply=v=>{root.dataset.layout=v;picker.value=v;$("cw").style.removeProperty("--pinch-width");setLayoutTab("net");};
+ const apply=v=>{
+ const cw=$("cw"),prev=root.dataset.layout,b=document.querySelector(".zoomb");
+ root.dataset.layout=v;picker.value=v;setLayoutTab("net");
+ if(v==="mobile"){resetMobileZoom();}
+ else {cw.style.removeProperty("--pinch-width");if(prev==="mobile"&&b){b.textContent=cw.classList.contains("fit")?"🔍 拡大表示":"🔍 全体表示";b.title="図の拡大/全体表示を切り替え";}}
+};
  apply(value);
  picker.onchange=()=>{apply(picker.value);try{localStorage.setItem(key,picker.value);}catch(e){}};
  document.querySelectorAll("#mobileNav button").forEach(b=>b.onclick=()=>setLayoutTab(b.dataset.tab));
