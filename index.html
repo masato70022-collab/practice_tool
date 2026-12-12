@@ -40,7 +40,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 .con{height:340px;overflow:auto;margin-top:8px;background:#0b1117;color:#d6e2ee;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;padding:6px;border-radius:6px 6px 0 0}
 .pl{display:flex;background:#0b1117;border-radius:0 0 6px 6px;padding:0 6px 6px;color:#7ee0a0;font:12px ui-monospace,Menlo,Consolas,monospace}
 .pl span{white-space:nowrap;padding-top:4px}.pl input{background:#0b1117;color:#d6e2ee;border:0;font:inherit;flex:1;min-width:0;outline:0}
-.hint{font-size:12px;color:var(--sub);margin-top:6px}
+.con.pc-cmd,.pl.pc-cmd,.pl.pc-cmd input{background:#000;color:#ddd;font-family:Consolas,"Courier New",monospace}.con.pc-cmd{white-space:pre;overflow:auto}.pl.pc-cmd input{caret-color:#fff}.hint{font-size:12px;color:var(--sub);margin-top:6px}
 .qk{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.qk button{padding:8px 14px;font-size:14px;min-height:44px;min-width:44px}
 .wrap>div{min-width:0}.zoomb{display:none}button{touch-action:manipulation}
 .wrap{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
@@ -1611,11 +1611,36 @@ function exec(d, line) {
   }
   run(d, t, display);
 }
-function pcx(d, v) {
-  say(d, d.name + "> " + v);
-  const t = v.trim().split(/\s+/), c = t[0].toLowerCase(), f = d.ifs[0];
-  const e = c === "ping" ? doPing(d, t[1]) : c === "tracert" || c === "traceroute" ? trace(d, t[1]) : c === "ipconfig" ? say(d, `IP ${f.ip}  Mask ${f.mask}  GW ${d.gw}`) : c ? "ping / tracert / ipconfig \u304C\u4F7F\u3048\u307E\u3059" : "";
-  if (e) say(d, e);
+const pcPrompt=d=>"C:\\Users\\"+d.name+">";
+function pcx(d,v){
+ const t=v.trim().split(/\s+/),c=t.shift().toLowerCase(),f=d.ifs[0];
+ if(c==="cls"){d.out=[];return;}
+ say(d,pcPrompt(d)+v);
+ if(!c)return;
+ if(c==="ipconfig"){say(d,"\nWindows IP Configuration\n\nEthernet adapter Ethernet:\n\n   IPv4 Address. . . . . . . . . . . : "+f.ip+"\n   Subnet Mask . . . . . . . . . . . : "+f.mask+"\n   Default Gateway . . . . . . . . . : "+d.gw+"\n");return;}
+ if(c==="help"||c==="?"){say(d,"PING        Test network connectivity.\nTRACERT     Display the route to a destination.\nIPCONFIG    Display IP configuration.\nCLS         Clear the screen.\nHELP        Display available commands.");return;}
+ if(c==="ping"||c==="tracert"||c==="traceroute"){
+   const ip=t[t.length-1];
+   if(!V(ip)){say(d,"Usage: "+(c==="ping"?"ping":"tracert")+" IPv4-address");return;}
+   const x=fwd(d,ip),dst=devs.find(y=>owns(y,ip)),back=x.ok&&dst&&fwd(dst,x.sip,ip);
+   if(c==="ping"){
+     say(d,"\nPinging "+ip+" with 32 bytes of data:");
+     for(let i=0;i<4;i++)say(d,x.ok&&back?.ok?"Reply from "+ip+": bytes=32 time<1ms TTL="+Math.max(1,128-Math.max(0,x.hops.length-1)):"Request timed out.");
+     const n=x.ok&&back?.ok?4:0;
+     say(d,"\nPing statistics for "+ip+":\n    Packets: Sent = 4, Received = "+n+", Lost = "+(4-n)+" ("+(n?0:100)+"% loss),\n");
+     play(x.path,back?.path);return;
+   }
+   say(d,"\nTracing route to "+ip+"\nover a maximum of 30 hops:\n");
+   const hops=x.hops.slice(0,30);
+   if(x.ok&&!hops.length)hops.push({ip});
+   hops.forEach((h,i)=>{
+     const target=devs.find(y=>owns(y,h.ip)),reply=target&&fwd(target,x.sip||f.ip,h.ip);
+     say(d,String(i+1).padStart(3)+(reply?.ok?"    <1 ms    <1 ms    <1 ms    "+h.ip:"        *        *        *     Request timed out."));
+   });
+   if(!x.ok&&hops.length<30)say(d,String(hops.length+1).padStart(3)+"        *        *        *     Request timed out. ["+x.err+"]");
+   say(d,"\n"+(x.ok&&back?.ok?"Trace complete.":"Trace incomplete.")+"\n");play(x.path);return;
+ }
+ say(d,"'"+c+"' is not recognized as an internal or external command,\noperable program or batch file.");
 }
 const sc = (d, s) => {
   s.split(";").forEach((l) => run(d, l.trim().split(/\s+/)));
@@ -2048,7 +2073,7 @@ function panel() {
   }
   let h = `<b>${d.name}</b>`;
   if (d.t === "pc") h += `<label>IP\u30A2\u30C9\u30EC\u30B9</label><input data-k="ip" value="${d.ifs[0].ip}"><label>\u30B5\u30D6\u30CD\u30C3\u30C8\u30DE\u30B9\u30AF</label><input data-k="mask" value="${d.ifs[0].mask}"><label>\u30C7\u30D5\u30A9\u30EB\u30C8\u30B2\u30FC\u30C8\u30A6\u30A7\u30A4</label><input data-k="gw" value="${d.gw}">`;
-  h += `<div class="con" id="con"></div><div class="pl"><span id="pr"></span><input id="ci" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"></div><div class="qk" id="qk"></div><div class="hint">${d.t !== "pc" ? "Tab\u3067\u88DC\u5B8C / ? \u3067\u30B3\u30DE\u30F3\u30C9\u4E00\u89A7 / \u2191\u2193\u3067\u5C65\u6B74 / \u4F8B: show ip route" : "ping x.x.x.x / tracert / ipconfig"}</div>`;
+  h += `<div class="con ${d.t==="pc"?"pc-cmd":""}" id="con"></div><div class="pl ${d.t==="pc"?"pc-cmd":""}"><span id="pr"></span><input id="ci" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"></div><div class="qk" id="qk"></div><div class="hint">${d.t !== "pc" ? "Tab\u3067\u88DC\u5B8C / ? \u3067\u30B3\u30DE\u30F3\u30C9\u4E00\u89A7 / \u2191\u2193\u3067\u5C65\u6B74 / \u4F8B: show ip route" : "ping x.x.x.x / tracert x.x.x.x / ipconfig / cls / help"}</div>`;
   p.innerHTML = h;
   p.querySelectorAll("[data-k]").forEach((i) => i.oninput = () => {
     const k = i.dataset.k;
@@ -2202,7 +2227,7 @@ function out(d) {
   if (!c) return;
   c.textContent = d.out.join("\n");
   c.scrollTop = 1e9;
-  $("pr").textContent = d.t === "pc" ? d.name + ">" : prompt(d);
+  $("pr").textContent = d.t === "pc" ? pcPrompt(d) : prompt(d);
 }
 function sampleRouter(q) {
   devs = [];
