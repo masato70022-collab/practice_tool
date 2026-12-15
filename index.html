@@ -91,7 +91,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 
 <header class="appHeader"><div class="appTitle">システム練成ツール<small>IOS風CLI / スタティック・RIP・OSPF・再配送・ACL</small></div><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label></header>
 <div class="wrap"><div id="networkPane"><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
-<div id="linkDetail" hidden style="border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:12px;position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;box-shadow:0 6px 24px rgba(0,0,0,.35);margin:0;font-size:14px;"></div><div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで2台を順にクリックすると、ルーターは空いている Gi0/0〜0/3 から順に使います。</div></div>
+<div id="linkDetail" hidden style="border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:12px;position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;box-shadow:0 6px 24px rgba(0,0,0,.35);margin:0;font-size:14px;"></div><div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで機器と接続ポートを順に選択します。</div></div>
 <div class="box" id="pn">機器をクリックして選択</div></div>
 
 <nav id="mobileNav" aria-label="画面切替"><button data-tab="net">構成図</button><button data-tab="cli">設定</button></nav>
@@ -176,16 +176,35 @@ function addDev(t, x, y) {
   devs.push(d);
   return d;
 }
-const freeIf = (d, o) => {
-  const L = d.pl ? o && o.t === "rt" ? d.pl : [...d.pl.slice(1), d.pl[0]] : [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => d.ifs[i]);
-  for (const i of L) if (!links.some((l) => l.a === d.id && l.ia === i || l.b === d.id && l.ib === i)) return i;
-  return null;
+const physicalPorts=d=>(d.pl||[0,1,2,3,4,5,6,7]).filter(i=>d.ifs[i]);
+const portFree=(d,i)=>physicalPorts(d).includes(i)&&!links.some(l=>l.a===d.id&&l.ia===i||l.b===d.id&&l.ib===i);
+const freeIf=(d,o)=>{
+ const L=d.pl&&!(o&&o.t==="rt")?[...d.pl.slice(1),d.pl[0]]:physicalPorts(d);
+ return L.find(i=>portFree(d,i))??null;
 };
-function mkLink(a, b) {
-  const ia = freeIf(get(a), get(b)), ib = freeIf(get(b), get(a));
-  if (ia === null || ib === null) return 0;
-  links.push({ a, b, ia, ib });
-  return 1;
+function mkLink(a,b,ia=freeIf(get(a),get(b)),ib=freeIf(get(b),get(a))){
+ if(a===b||ia===null||ib===null||!portFree(get(a),ia)||!portFree(get(b),ib))return 0;
+ links.push({a,b,ia,ib});return 1;
+}
+let linkSourcePort=null;
+function chooseLinkPort(d,e){
+ const detail=$("linkDetail");detail.innerHTML="";
+ const title=document.createElement("div");title.textContent=(lf==null?"接続元":"接続先")+" : "+d.name;title.style.fontWeight="bold";detail.appendChild(title);
+ physicalPorts(d).forEach(i=>{
+ const btn=document.createElement("button"),free=portFree(d,i);
+ btn.textContent=(d.t==="pc"?"Ethernet":IF[i])+(free?"":" (使用中)");
+ btn.disabled=!free;btn.style.display="block";btn.style.width="100%";btn.style.marginTop="6px";btn.style.minHeight="38px";
+ btn.onclick=()=>{
+ if(mode!=="link"||!devs.includes(d)||!portFree(d,i)){detail.hidden=true;return;}
+ if(lf==null){lf=d.id;linkSourcePort=i;$("msg").textContent="接続元: "+d.name+" "+btn.textContent+" → 接続先の機器を選択";}
+ else {const src=get(lf);const success=src&&mkLink(lf,d.id,linkSourcePort,i);$("msg").textContent=success?"ケーブルを接続しました":"接続できません。ポートを確認してください。";lf=null;linkSourcePort=null;}
+ draw();
+ };
+ detail.appendChild(btn);
+ });
+ const cancel=document.createElement("button");cancel.textContent="キャンセル";cancel.style.marginTop="8px";cancel.onclick=()=>{lf=null;linkSourcePort=null;detail.hidden=true;draw();};detail.appendChild(cancel);
+ detail.hidden=false;detail.style.left="12px";detail.style.top="12px";
+ const rect=detail.getBoundingClientRect();detail.style.left=Math.max(12,Math.min(e.clientX,innerWidth-rect.width-12))+"px";detail.style.top=Math.max(12,Math.min(e.clientY,innerHeight-rect.height-12))+"px";
 }
 const pm = (f) => f.mode || "access", pv = (f) => f.vlan ?? 1, carries = (f, v) => pm(f) === "trunk" ? !f.allow || f.allow.includes(v) : pv(f) === v, isL2 = (d, q) => d.t === "sw" || !!(d.ifs[q] && (d.ifs[q].sw || Object.keys(d.ifs[q].tagVlans||{}).length));
 let tdep = 0;
@@ -2099,16 +2118,9 @@ function down(d, e) {
     panel();
     return;
   }
-  if (mode === "link") {
-    if (lf == null) {
-      lf = d.id;
-      $("msg").textContent = "\u63A5\u7D9A\u5143: " + d.name + " \u3092\u9078\u629E\u3057\u307E\u3057\u305F\u3002\u3064\u306A\u304E\u305F\u3044\u76F8\u624B\u306E\u6A5F\u5668\u3092\u30BF\u30C3\u30D7\u3057\u3066\u304F\u3060\u3055\u3044\u3002";
-    } else {
-      if (lf !== d.id && !mkLink(lf, d.id)) $("msg").textContent = "\u30DD\u30FC\u30C8\u304C\u8DB3\u308A\u307E\u305B\u3093(\u30EB\u30FC\u30BF\u30FC4\u30FBL3\u30B9\u30A4\u30C3\u30C18\u30FBPC1)";
-      lf = null;
-    }
-    draw();
-    return;
+  if(mode==="link"){
+    if(lf===d.id){lf=null;linkSourcePort=null;}
+    chooseLinkPort(d,e);return;
   }
   const was = sel === d.id;
   sel = d.id;
