@@ -1259,12 +1259,12 @@ cmd("r", "network *", (r, a) => {
     return sub(r, ["network", p[0]]);
   }
   if (!V(a[0])) return "% Invalid address";
-  if (cls(a[0]) !== I(a[0])) return "% Invalid network: \u30AF\u30E9\u30B9\u30D5\u30EB\u306E\u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u30A2\u30C9\u30EC\u30B9\u3092\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044 (\u4F8B " + S(cls(a[0])) + ")";
-  if (!r.rip.nets.includes(a[0])) r.rip.nets.push(a[0]);
+  const net=S(cls(a[0]));
+  if (!r.rip.nets.includes(net)) r.rip.nets.push(net);
 });
 cmd("r", "no network *", (r, a) => {
   const x = r.wa ? String(a[0]).split("/")[0] : a[0];
-  r.rip.nets = r.rip.nets.filter((y) => y !== x);
+  r.rip.nets = r.rip.nets.filter((y) => y !== (V(x)?S(cls(x)):x));
 });
 cmd("o", "network * area *", (r, a) => {
   if (!r.wa) return "% Incomplete command";
