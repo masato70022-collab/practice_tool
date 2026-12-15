@@ -678,7 +678,37 @@ cmd("p", "exit", (r) => {
 cmd("p", "configure terminal", (r) => {
   r.mode = "c";
 });
-cmd("p", "write memory", (r) => say(r, "Building configuration...\n[OK]"));
+function saveStartup(r){
+ const copy=JSON.parse(JSON.stringify(r));
+ for(const k of ["startup","pendingConfirm","out","hist","hi","mode","ix","_sv","_sp"])delete copy[k];
+ r.startup=copy;
+ say(r,"Building configuration...\n[OK]");
+}
+cmd("p","write memory",saveStartup);
+cmd("p","copy running-config startup-config",saveStartup);
+cmd("p","erase startup-config",r=>{r.pendingConfirm="erase";say(r,"Erasing the nvram filesystem will remove all configuration files! Continue? [confirm]");});
+cmd("p","write erase",r=>{r.pendingConfirm="erase";say(r,"Erasing the nvram filesystem will remove all configuration files! Continue? [confirm]");});
+cmd("p","show startup-config",r=>{
+ if(!r.startup){say(r,"startup-config is not present");return;}
+ const d=JSON.parse(JSON.stringify(r.startup));d.out=[];d.mode="p";run(d,["show","running-config"]);d.out.forEach(x=>say(r,x));
+});
+cmd("p","reload",r=>{r.pendingConfirm="reload";say(r,"Proceed with reload? [confirm]");});
+function confirmConfig(r,line){
+ const action=r.pendingConfirm;delete r.pendingConfirm;
+ if(line.trim()&&!/^y(es)?$/i.test(line.trim())){say(r,"Aborted.");return;}
+ if(action==="erase"){delete r.startup;say(r,"[OK]\nErase of nvram: complete");return;}
+ if(action==="reload"){
+  const saved=r.startup, id=r.id,x=r.x,y=r.y, hist=r.hist, oldName=r.name;
+  let fresh;
+  if(saved){fresh=JSON.parse(JSON.stringify(saved));fresh.ifs.forEach((f,i)=>{if(f===null)delete fresh.ifs[i];});}
+  else {const next=nid;fresh=addDev(r.wa?"wa":r.l3?"l3":r.t,x,y);devs.pop();nid=next;fresh.name=r.wa?"VPN":r.l3?"L3SW":r.t==="sw"?"Switch":"Router";}
+  resetSA(r);
+  for(const k of Object.keys(r))delete r[k];
+  Object.assign(r,fresh,{id,x,y,hist,mode:"u",out:[]});
+  if(saved)r.startup=saved;
+  cfgV++;say(r,"System restarted.");
+ }
+}
 cmd("ciorvabdef", "end", (r) => {
   r.mode = "p";
 });
@@ -1627,6 +1657,7 @@ function run(d, t, display) {
   say(d,"% Invalid input detected at '^' marker.");
 }
 function exec(d, line) {
+  if(d.pendingConfirm){confirmConfig(d,line);return;}
   const prefix=prompt(d).length+1, raw=line;
   say(d, prompt(d) + " " + line);
   line = line.trim();
