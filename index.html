@@ -1124,6 +1124,21 @@ cmd("up", "show bridge", (r) => {
     if (b) say(r, "  BVI" + n + " " + (b.ip || "unassigned"));
   });
 });
+cmd("up", "show l2tp status", (r) => {
+  if(!r.wa)return "% L2TP is not supported on this device";
+  let count=0;
+  r.ifs.forEach((f,i)=>{
+    if(!f.tun)return;
+    count++;
+    const t=l2s(r,f,false);
+    say(r,IF[i]+": "+(t.ok?"UP":"DOWN"));
+    say(r,"  Encapsulation : "+(f.enc||"-"));
+    say(r,"  Local address : "+(tsrcIp(r,f)||"-"));
+    say(r,"  Peer address  : "+(f.tdst||"-"));
+    say(r,"  Status        : "+(t.ok?(t.ips?"L2TP/IPsec established":"L2TP established"):t.err));
+  });
+  if(!count)say(r,"No L2TP tunnels");
+});
 cmd("up", "show l2tp", (r) => {
   let c = 0;
   r.ifs.forEach((f, i) => {
