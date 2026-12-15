@@ -1124,21 +1124,31 @@ cmd("up", "show bridge", (r) => {
     if (b) say(r, "  BVI" + n + " " + (b.ip || "unassigned"));
   });
 });
-cmd("up", "show l2tp status", (r) => {
-  if(!r.wa)return "% L2TP is not supported on this device";
-  let count=0;
-  r.ifs.forEach((f,i)=>{
-    if(!f.tun)return;
-    count++;
-    const t=l2s(r,f,false);
-    say(r,IF[i]+": "+(t.ok?"UP":"DOWN"));
-    say(r,"  Encapsulation : "+(f.enc||"-"));
-    say(r,"  Local address : "+(tsrcIp(r,f)||"-"));
-    say(r,"  Peer address  : "+(f.tdst||"-"));
-    say(r,"  Status        : "+(t.ok?(t.ips?"L2TP/IPsec established":"L2TP established"):t.err));
-  });
-  if(!count)say(r,"No L2TP tunnels");
-});
+function showL2tpStatus(r){
+ if(!r.wa)return "% L2TP is not supported on this device";
+ const tunnels=[];r.ifs.forEach((f,i)=>{if(f.tun&&f.enc&&f.tdst)tunnels.push({f,i,t:l2s(r,f,false)});});
+ const count=tunnels.filter(x=>x.t.ok).length;
+ say(r,"------------------- L2TP INFORMATION -------------------");
+ say(r,"Number of control table using");
+ say(r,"  Tunnel Control: "+count+", Session Control: "+count);
+ tunnels.forEach(({f,i,t},n)=>{
+ const local=r.id*100+i-49,remote=t.ok?t.B.id*100+t.bp-49:"-";
+ say(r,"TUNNEL["+(n+1)+"] Information");
+ const field=(k,v)=>say(r,"  "+k+": "+v);
+ field("Tunnel State",t.ok?"established":"down");
+ field("Version",f.enc.replace(/^l2tp/i,"L2TP"));
+ field("Local  Tunnel ID",local);field("Remote Tunnel ID",remote);
+ field("Local  IP Address",tsrcIp(r,f)||"-");field("Remote IP Address",f.tdst||"-");
+ field("Local  Src port",f.enc==="l2tpv2"?1701:"-");field("Remote Src port",f.enc==="l2tpv2"?1701:"-");
+ field("PP Bind","-");field("Vendor","-");field("Hostname",t.ok?t.B.name:"-");
+ field("Next Transmit sequence(Ns)","-");field("Next Receive sequence(Nr)","-");
+ if(!t.ok)field("Reason",t.err);
+ say(r,"  Tunnel has "+(t.ok?1:0)+" session.");
+ if(t.ok){say(r,"  Session Information");say(r,"    Session State: established");say(r,"    Local  Session ID: "+local);say(r,"    Remote Session ID: "+remote);say(r,"    Connection time: -");say(r,"    Received: - packets [- octets]");say(r,"    Transmitted: - packets [- octets]");}
+ });
+}
+cmd("up","show status l2tp",showL2tpStatus);
+cmd("up","show l2tp status",showL2tpStatus);
 cmd("up", "show l2tp", (r) => {
   let c = 0;
   r.ifs.forEach((f, i) => {
