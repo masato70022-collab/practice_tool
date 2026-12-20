@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build: 2026-12-12-rip-v2-single-interface -->
+<!-- build: 2026-12-20-context-aware-completion -->
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>システム練成ツール</title>
@@ -1727,7 +1727,7 @@ function exec(d, line) {
   const t=parts.map(m=>m[0].replace(/\bg\w*\s+(?=\d[\/.]\d)/ig,"g"));
   const display={prefix,positions:parts.map(m=>m.index),end:raw.length};
   if (t[t.length - 1] === "?") {
-    cmds.filter((c) => c[0].includes(d.mode)).forEach((c) => say(d, "  " + c[1].map((x) => x[0] === "*" ? "<" + (x === "**" ? "args" : "arg") + ">" : x).join(" ")));
+    cmds.filter((c) => completionAllowed(d,c[0],c[1])).forEach((c) => say(d, "  " + c[1].map((x) => x[0] === "*" ? "<" + (x === "**" ? "args" : "arg") + ">" : x).join(" ")));
     return;
   }
   if (t[0] === "do" && "ciorvabdef".includes(d.mode)) {
@@ -2323,8 +2323,46 @@ function panel() {
   if(d.t!=="pc"){const b=document.createElement("button");b.textContent="Enter";b.className="mobileEnter";b.onpointerdown=e=>e.preventDefault();b.onclick=()=>key("Enter");$("qk").appendChild(b);}
   out(d);refreshCandidates(d,ci);
 }
+// Keep suggestions scoped to the current CLI mode and interface capabilities.
+function completionAllowed(d, mm, p, mode=d.mode) {
+  if (!mm.includes(mode)) return false;
+  const neg = p[0] === "no", q = neg ? p.slice(1) : p;
+  const head = q[0], next = q[1];
+  if (mode === "i") {
+    const f = d.ifs[d.ctx];
+    if (!f) return ["end", "exit"].includes(head);
+    const l2tp = !!f.tun, ipsec = f.ipn != null;
+    const physical = d.ctx >= 0 && d.ctx < 8;
+    const switchCapable = physical && (d.l3 || d.t === "sw");
+    if (["l2tp", "tunnel", "encapsulation"].includes(head)) return l2tp;
+    if (head === "vlan-type") return d.wa && (next === "tagged" ? l2tp : next === "port" && d.ctx === 999);
+    if (head === "ipsec" || (head === "ip" && next === "tcp")) return ipsec;
+    if (head === "switchport") {
+      if (!switchCapable) return false;
+      if (!next) return !neg || !!d.l3;
+      return !!f.sw && (!neg || !!d.l3);
+    }
+    if (head === "bridge") return !ipsec && !f.lo && !(f.svi >= 900 && f.svi !== 899);
+    if (head === "ip" && ["address", "ospf"].includes(next)) {
+      if (f.sw && !f.svi) return false;
+      if (next === "address" && !neg) return d.wa ? q.length !== 4 : q.length !== 3;
+    }
+  }
+  if (mode === "c") {
+    if (["ike", "ipsec", "led"].includes(head) && !d.wa) return false;
+    if (head === "ip" && next === "routing" && !d.l3) return false;
+    if (head === "interface" && next === "vlan" && !(d.wa || d.l3)) return false;
+    if (head === "vlan" && !(d.wa || d.l3 || d.t === "sw")) return false;
+    if (head === "router" && d.t === "sw") return false;
+  }
+  if ((mode === "u" || mode === "p") && head === "show") {
+    if (["vpn", "l2tp", "status"].includes(next) && !d.wa) return false;
+    if (["vlan", "interfaces"].includes(next) && !(d.wa || d.l3 || d.t === "sw")) return false;
+  }
+  return true;
+}
 function completionChoices(d, v) {
-  const t = v.split(/\s+/), part = t.pop().toLowerCase(), done = t.filter(Boolean);
+  const t = v.trimStart().split(/\s+/), part = t.pop().toLowerCase(), done = t.filter(Boolean);
   let cs;
   const nums = (a, b) => Array.from({ length: b - a + 1 }, (_, k) => String(a + k)), ips = (own) => devs.filter((x) => own ? x === d : x !== d).flatMap((x) => x.ifs.filter((f) => f && ok(f)).map((f) => f.ip)), srcs = () => [...d.ifs.map((f, i) => f && !f.hw && !f.tun && !(f.svi >= 900) ? String(IF[i]).replace(/\s/g, "") : null).filter(Boolean), ...ips(1)], vls = () => Object.keys(d.vl || {}), brs = () => Object.keys(d.br || {}), tuns = () => {
     const e = [];
@@ -2363,7 +2401,7 @@ function completionChoices(d, v) {
     "protocol esp enc-algo": () => ENC,
     "protocol esp enc-algo * auth-algo": () => HM,
     "ip tcp adjust-mss": () => ["auto"],
-    "ip address": () => ["unnumbered"],
+    "ip address": () => d.mode === "i" && d.ifs[d.ctx]?.ipn != null ? ["unnumbered"] : [],
     "peer": () => ips(0),
     "local-id address": () => ips(1),
     "remote-id address": () => ips(0),
@@ -2383,37 +2421,58 @@ function completionChoices(d, v) {
     "default-information originate": () => ["always"],
     "ip ospf cost": () => ["1", "10", "100"]
   };
-  if (d.t === "pc") cs = ["ping", "tracert", "ipconfig"].filter((x) => x.startsWith(part));
+  if (d.t === "pc") cs = (done.length === 0 ? ["ping", "tracert", "ipconfig", "cls", "help"] : done.length === 1 && ["ping", "tracert", "traceroute"].includes(done[0].toLowerCase()) ? ips(0) : []).filter((x) => x.toLowerCase().startsWith(part));
   else {
-    const ms = [d.mode];
-    if ("iorv".includes(d.mode)) ms.push("c");
+    const config = "ciorvabdef".includes(d.mode);
+    const isDo = config && done[0]?.toLowerCase() === "do";
+    const contextMode = isDo ? "p" : d.mode;
+    const words = isDo ? done.slice(1) : done;
     const set = /* @__PURE__ */ new Set(), keys = /* @__PURE__ */ new Set(), add = (x) => {
       x = String(x);
       if (x.toLowerCase().startsWith(part)) set.add(x);
     };
-    cmds.forEach(([mm, p]) => {
-      if (!ms.some((m) => mm.includes(m)) || done.length >= p.length) return;
-      const w = p[done.length];
-      if (!done.every((x, i) => p[i] === "*" || p[i] === "**" || p[i].startsWith(x.toLowerCase()))) return;
+    let matching = cmds.filter(([mm,p]) => completionAllowed(d, mm, p, contextMode) &&
+      (!isDo || ["show", "ping", "traceroute"].includes(p[0])) && words.length < p.length);
+    // A completed exact keyword wins over abbreviations (e.g. "ip " is not "ipsec ").
+    words.forEach((word,i) => {
+      const w = word.toLowerCase();
+      const exact = matching.filter(([,p])=>p[i] === w);
+      matching = exact.length ? exact : matching.filter(([,p])=>p[i][0] === "*" || p[i].startsWith(w));
+    });
+    matching.forEach(([,p]) => {
+      const w = p[words.length];
       if (w[0] !== "*") add(w);
-      else keys.add(p.slice(0, done.length).map((x) => x[0] === "*" ? "*" : x).join(" "));
+      else keys.add(p.slice(0, words.length).map((x) => x[0] === "*" ? "*" : x).join(" "));
     });
     keys.forEach((k) => H[k] && H[k]().forEach(add));
-    const w0 = (done[0] || "").toLowerCase(), w1 = (done[1] || "").toLowerCase(), isIf = w0.length >= 3 && ("interface".startsWith(w0) || w0 === "passive-interface");
-    if (isIf && done.length === 1) (d.wa ? ["GigaEthernet", "Loopback", "BVI", "L2TP"] : ["GigabitEthernet", "Loopback", "BVI"]).forEach(add);
-    if (isIf && done.length === 2) {
-      if (/^g/.test(w1)) (d.wa ? ["0.0", "1.0"] : [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => d.ifs[i]).map((i) => "0/" + i)).forEach(add);
-      else if (/^lo/.test(w1)) (d.wa ? ["0.0"] : nums(0, 9)).forEach(add);
-      else if (/^b/.test(w1)) brs().forEach(add);
-      else if (/^l/.test(w1) && d.wa) tuns().forEach(add);
+    if (config && !done.length) add("do");
+    const w0 = (words[0] || "").toLowerCase(), w1 = (words[1] || "").toLowerCase();
+    const isIf = contextMode === "c" && w0.length >= 3 && "interface".startsWith(w0);
+    const isPassive = ["r","o"].includes(contextMode) && w0.length >= 3 && "passive-interface".startsWith(w0);
+    if ((isIf || isPassive) && words.length === 1) {
+      const ports = d.ifs.map((f,i) => f && !f.hw && /^g/i.test(IF[i]||"") ? IF[i] : null).filter(Boolean);
+      ports.forEach(add);
+      if (isIf) {
+        add("Loopback");
+        if (d.ieee) add("BVI");
+        if (d.l3 || d.wa) vls().forEach(n => add("Vlan"+n));
+        if (d.wa) {tuns().forEach(n => add("L2TP"+n)); nums(0,3).forEach(n => add("IPsec"+n));}
+      }
     }
-    if (/^(tun|l2)/.test(w0) && /^s/.test(w1) && done.length === 3 && /^lo/.test((done[2] || "").toLowerCase())) (d.wa ? ["0.0"] : nums(0, 9)).forEach(add);
-    if (/^(tun|l2)/.test(w0) && /^s/.test(w1) && done.length === 3 && /^g/.test((done[2] || "").toLowerCase())) (d.wa ? ["0.0", "1.0"] : []).forEach(add);
-    if (w0 === "redistribute" || w0 === "no" && w1 === "redistribute" || /^red/.test(w0) || /^no$/.test(w0) && /^red/.test(w1)) {
+    if ((isIf || isPassive) && words.length === 2) {
+      if (/^g/.test(w1)) (d.wa ? ["0.0","1.0"] : nums(0,7).filter(i=>d.ifs[+i]).map(i=>"0/"+i)).forEach(add);
+      else if (isIf && /^lo/.test(w1)) (d.wa ? nums(0,9).map(n=>"0."+n) : nums(0,9)).forEach(add);
+      else if (isIf && d.ieee && /^b/.test(w1)) nums(1,9).forEach(add);
+      else if (isIf && d.wa && /^l2/.test(w1)) tuns().forEach(add);
+    }
+    const f = d.mode === "i" && d.ifs[d.ctx];
+    if (!isDo && f?.tun && /^(tun|l2)/.test(w0) && /^s/.test(w1) && words.length === 3 && /^lo/.test((words[2] || "").toLowerCase())) (d.wa ? nums(0,9).map(n=>"0."+n) : nums(0,9)).forEach(add);
+    if (!isDo && f?.tun && /^(tun|l2)/.test(w0) && /^s/.test(w1) && words.length === 3 && /^g/.test((words[2] || "").toLowerCase())) (d.wa ? ["0.0", "1.0"] : []).forEach(add);
+    if (["r","o"].includes(contextMode) && (/^red/.test(w0) || w0 === "no" && /^red/.test(w1))) {
       const k = /^red/.test(w0) ? 1 : 2;
-      if (done.length >= k + 1) {
-        ["metric", "metric-type", "subnets"].forEach(add);
-        if (/^o/.test((done[k] || "").toLowerCase()) && done.length === k + 1) add("1");
+      if (words.length >= k + 1) {
+        (contextMode === "o" ? ["metric", "metric-type", "subnets"] : ["metric"]).forEach(add);
+        if (/^o/.test((words[k] || "").toLowerCase()) && words.length === k + 1) add("1");
       }
     }
     cs = [...set];
