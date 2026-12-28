@@ -223,7 +223,10 @@ IF[100]="VLAN0";
 for (let v = 0; v < 4; v++) IF[21 + v] = "LAN" + (v + 1);
 for (let v = 0; v < 4; v++) IF[70 + v] = "IPsec" + v;
 let devs = [], links = [], nid = 1, mode = "sel", sel = null, lf = null, drag = null, busy = 0;
-const get = (id) => devs.find((d) => d.id === id), ok = (f) => f.up && V(f.ip) && V(f.mask);
+const get = (id) => devs.find((d) => d.id === id);
+const validHost=(ip,mask)=>{if(!V(ip)||!cmask(mask)||mask==="0.0.0.0")return false;const x=I(ip),n=NET(ip,mask),b=B(mask),a=x>>>24;return a>0&&a<224&&a!==127&&(b>=31||(x!==n&&x!==((n|~I(mask))>>>0)));};
+const ok = (f) => !!f?.up && validHost(f.ip,f.mask);
+const pcGwValid=(d)=>{const f=d.ifs[0];return ok(f)&&validHost(d.gw,f.mask)&&d.gw!==f.ip&&NET(d.gw,f.mask)===NET(f.ip,f.mask);};
 function addDev(t, x, y) {
   const l3 = t === "l3", wa = t === "wa";
   if(t==="lte"){
@@ -352,12 +355,17 @@ function l2s(D, f, active=false) {
 ;
 function routingOn(d){return !d.l3||d.routing!==false;}
 function vlanOn(d,n){return !!d.vl?.[n]&&(!d.wa||!!d.ifs[100+n]?.up);}
-function portOn(d,i){const f=d.ifs[i];if(!f?.up)return false;if(d.wa&&f.hw){if(!d.ifs[999]?.up)return false;const n=Object.keys(d.waVlans||{}).find(n=>d.waVlans[n].includes(i-20));if(n!==undefined)return vlanOn(d,+n);}if(!d.wa&&f.svi!=null)return vlanOn(d,f.svi);if(d.wa&&i>=100&&i<116)return vlanOn(d,i-100);return true;}
+function adminPortOn(d,i){const f=d.ifs[i];if(!f?.up)return false;if(d.wa&&f.hw){if(!d.ifs[999]?.up)return false;const n=Object.keys(d.waVlans||{}).find(n=>d.waVlans[n].includes(i-20));if(n!==undefined)return vlanOn(d,+n);}if(!d.wa&&f.svi!=null&&f.svi<100)return vlanOn(d,f.svi);if(d.wa&&i>=100&&i<116)return vlanOn(d,i-100);return true;}
+function physicalLinkUp(d,i){return links.some(l=>{const peer=l.a===d.id&&l.ia===i?[l.b,l.ib]:l.b===d.id&&l.ib===i?[l.a,l.ia]:null;return peer&&get(peer[0])&&adminPortOn(get(peer[0]),peer[1]);});}
+function portOn(d,i){if(!adminPortOn(d,i))return false;const f=d.ifs[i];if(physicalPorts(d).includes(i))return physicalLinkUp(d,i);
+ if(d.l3&&f.svi!=null&&f.svi<100)return physicalPorts(d).some(p=>{const g=d.ifs[p];return g.sw&&carries(g,f.svi)&&adminPortOn(d,p)&&physicalLinkUp(d,p);});
+ if(d.wa&&i===999)return [21,22,23,24].some(p=>adminPortOn(d,p)&&physicalLinkUp(d,p));
+ return true;}
 function reach(d, i, active=false) {
   if(!portOn(d,i))return [];
   const res = [], q = [], seen = /* @__PURE__ */ new Set([d.id + ":" + (i >= 100 ? i - 100 : "x")]);
   const send = (D, p, v, path) => {
-    const f = D.ifs[p], tag = !!f && isL2(D, p) && pm(f) === "trunk";
+    const f = D.ifs[p], tag = !!f && isL2(D, p) && pm(f) === "trunk" && v!==1;
     if(!portOn(D,p))return;
     if(!D.wa&&isL2(D,p)&&v<100&&!vlanOn(D,v))return;
     if (f && f.tun) {
@@ -392,7 +400,7 @@ function reach(d, i, active=false) {
       else if (tag) {
         if (pm(f) !== "trunk" || !carries(f, v)) continue;
         w = v;
-      } else w = pm(f) === "trunk" ? 1 : pv(f);
+      } else {w = pm(f) === "trunk" ? 1 : pv(f);if(pm(f)==="trunk"&&!carries(f,w))continue;}
       if(!X.wa&&w<100&&!vlanOn(X,w))continue;
       const k = x + ":" + w;
       if (seen.has(k)) continue;
@@ -429,7 +437,10 @@ function reachOld(d, i) {
 const cn = (r) => r.ifs.map((f, i) => ok(f)&&portOn(r,i) ? { i, f, n: NET(f.ip, f.mask), b: B(f.mask) } : 0).filter(Boolean), cls = (ip) => {
   const a = +ip.split(".")[0];
   return (I(ip) & (a < 128 ? 4278190080 : a < 192 ? 4294901760 : 4294967040)) >>> 0;
-}, rc = (r, f) => r.rip && ok(f) && r.rip.nets.some((x) => cls(x) === cls(f.ip)), oc = (r, f) => r.ospf && ok(f) && r.ospf.nets.some((s) => (I(f.ip) & ~s.w) >>> 0 === (s.n & ~s.w) >>> 0);
+}, rc = (r, f) => r.rip && ok(f) && r.rip.nets.some((x) => cls(x) === cls(f.ip));
+const areaId=x=>V(String(x))?String(I(String(x))):/^\d+$/.test(String(x))&&Number(x)<=4294967295?String(Number(x)):null;
+const ospfArea=(r,f)=>r.ospf&&ok(f)?r.ospf.nets.filter(s=>(I(f.ip)&~s.w)>>>0===(s.n&~s.w)>>>0).sort((a,b)=>a.w-b.w).map(s=>areaId(s.a))[0]??null:null;
+const oc=(r,f)=>ospfArea(r,f)!==null;
 const adj = (r, cov, key) => {
   const o = [];
   if(!routingOn(r))return o;
@@ -437,7 +448,7 @@ const adj = (r, cov, key) => {
     if (!cov(r, f) || r[key].pas.includes(IF[i])) return;
     reach(r, i).forEach((e) => {
       const g = e.d.ifs[e.i];
-      if (e.d.t === "rt" && routingOn(e.d) && e.d[key] && ok(g) && cov(e.d, g) && !e.d[key].pas.includes(IF[e.i]) && NET(g.ip, g.mask) === NET(f.ip, f.mask) && B(g.mask) === B(f.mask)) o.push({ r, i, o: e.d, oi: e.i });
+      if (e.d.t === "rt" && routingOn(e.d) && e.d[key] && ok(g) && cov(e.d, g) && !e.d[key].pas.includes(IF[e.i]) && NET(g.ip, g.mask) === NET(f.ip, f.mask) && B(g.mask) === B(f.mask) && (key!=="ospf"||ospfArea(r,f)===ospfArea(e.d,g))) o.push({ r, i, o: e.d, oi: e.i });
     });
   });
   return o;
@@ -450,11 +461,23 @@ function tables() {
     rts.forEach((r) => {
       const L = N[r.id] = [], C = cn(r);
       C.forEach((c) => L.push({ n: c.n, b: c.b, t: "C", ad: 0, m: 0, oi: c.i }));
-      if(routingOn(r))r.st.forEach((s) => {
-        if(s.ifx!=null){ L.push({n:s.n,b:s.b,t:"S",ad:1,m:0,oi:s.ifx,ipsec:true}); return; }
-        const c = C.find((c2) => (I(s.nh) & MK(c2.b)) >>> 0 === c2.n);
-        if (c) L.push({ n: s.n, b: s.b, t: "S", ad: 1, m: 0, nh: s.nh, oi: c.i });
-      });
+      if(routingOn(r)){
+        const matches=(e,ip)=>(I(ip)&MK(e.b))>>>0===e.n;
+        const resolve=(ip,seen)=>{
+          if(!V(ip)||r.ifs.some(f=>f?.ip===ip))return null;
+          const candidates=[...C.map(c=>({...c,t:"C",ad:0})),...r.st.filter(s=>s.ifx==null&&!seen.has(s)).map(s=>({...s,t:"S",ad:1,original:s})),...(T[r.id]||[]).filter(e=>e.t!=="C"&&e.t!=="S"&&!e.ipsec)]
+              .filter(e=>matches(e,ip)).sort((a,b)=>b.b-a.b||a.ad-b.ad||(a.m||0)-(b.m||0));
+          for(const e of candidates){
+            if(e.t==="C"&&!e.f.lo)return {oi:e.i,via:ip};
+            if(e.original){const next=resolve(e.nh,new Set([...seen,e.original]));if(next)return next;}
+            else if(e.nh&&portOn(r,e.oi))return {oi:e.oi,via:e.via||e.nh};
+          }return null;
+        };
+        r.st.forEach(s=>{
+          if(s.ifx!=null){const f=r.ifs[s.ifx];if(f&&f.ipn!=null&&!ipsecDiag(r,f))L.push({n:s.n,b:s.b,t:"S",ad:1,m:0,oi:s.ifx,ipsec:true});return;}
+          const c=resolve(s.nh,new Set([s]));if(c)L.push({n:s.n,b:s.b,t:"S",ad:1,m:0,nh:s.nh,oi:c.oi,via:c.via});
+        });
+      }
     });
     const inst = (r, e) => {
       const L = N[r.id];
@@ -555,14 +578,15 @@ function route(r, ip, T) {
   });
   return b;
 }
-const owns = (d, ip) => d.ifs.some((f) => ok(f) && f.ip === ip), mt = (x, ip) => (I(ip) & ~x[1]) >>> 0 === (x[0] & ~x[1]) >>> 0;
+const owns = (d, ip) => d.ifs.some((f,i) => ok(f) && portOn(d,i) && f.ip === ip), mt = (x, ip) => (I(ip) & ~x[1]) >>> 0 === (x[0] & ~x[1]) >>> 0;
 function acl(r, i, dir, s, d) {
   const nm = r.ifs[i].acl[dir];
   if (!nm) return 1;
   const rs = r.acls[nm] || [];
   if (!rs.length) return 1;
-  for (const x of rs) {
-    if (x.p === "tcp" || x.p === "udp") continue;
+  for (const old of rs) {
+    const x=typeof old.raw==="string"?parseAcl(old.raw.trim().split(/\s+/).slice(1)):"% Invalid ACL";
+    if(typeof x==="string"||x.p==="tcp"||x.p==="udp")continue;
     if (mt(x.s, s) && mt(x.d, d)) return x.a === "permit";
   }
   return 0;
@@ -702,7 +726,7 @@ function fwd(s, dip, sip, dep = 0, underlay=false,active=true) {
   if (s.t === "sw") return { err: s.name + ": L2\u30B9\u30A4\u30C3\u30C1\u306B\u306FIP\u304C\u3042\u308A\u307E\u305B\u3093", path, hops };
   for (let k = 0; k < 30; k++) {
     if (owns(cur2, dip)) return { ok: 1, path, sip: sip || dip, hops, egress, lteEncrypted };
-    if(cur2!==s&&!routingOn(cur2))return {err:cur2.name+": IP routing disabled",path,hops};
+    if(cur2!==s&&(cur2.t==="pc"||!routingOn(cur2)))return {err:cur2.name+": IP routing disabled",path,hops};
     let nh, oi;
     if(cur2.t==="lte"){
       const c=cur2.lte;
@@ -718,10 +742,11 @@ function fwd(s, dip, sip, dep = 0, underlay=false,active=true) {
       }
     } else if (cur2.t === "pc") {
       const f = cur2.ifs[0];
-      if (!ok(f)) return { err: cur2.name + ": IP\u672A\u8A2D\u5B9A", path, hops };
+      if (!ok(f)) return { err: cur2.name + ": invalid IP address or subnet mask", path, hops };
       oi = 0;
       nh = NET(dip, f.mask) === NET(f.ip, f.mask) ? dip : cur2.gw;
       if (!V(nh)) return { err: cur2.name + ": GW\u672A\u8A2D\u5B9A", path, hops };
+      if(NET(dip,f.mask)!==NET(f.ip,f.mask)&&!pcGwValid(cur2))return {err:cur2.name+": invalid default gateway",path,hops};
     } else if (!underlay && cur2.vpn && (route(cur2,dip,T)?.ipsec||protectedIntent(cur2,dip,sip))) {
       const rt=route(cur2,dip,T);
       if(!rt?.ipsec)return {err:"IPsec /32 static route required",path,hops};
@@ -740,7 +765,7 @@ function fwd(s, dip, sip, dep = 0, underlay=false,active=true) {
       if (!e2) return { err: cur2.name + ": Destination net unreachable", path, hops };
       if(e2.ipsec)return {err:"IPsec underlay route must use WAN",path,hops};
       oi = e2.oi;
-      nh = e2.t === "C" ? dip : e2.nh;
+      nh = e2.t === "C" ? dip : (e2.via||e2.nh);
     }
     if(!egress)egress=cur2.ifs[oi].ip;
     sip = sip || cur2.ifs[oi].ip;
@@ -889,6 +914,7 @@ cmd("iorabdef", "exit", (r) => {
 cmd("up", "ping *", (r, a) => doPing(r, a[0]));
 cmd("up", "traceroute *", (r, a) => trace(r, a[0]));
 cmd("up", "show ip route", (r) => {
+  if(r.t==="sw")return "% IP routing is not supported on this L2 switch";
   const T = tables()[r.id];
   say(r, "Codes: C - connected, S - static, R - RIP, O - OSPF, E2 - external type 2, * - default");
   [...T].sort((a, b) => a.n - b.n || a.b - b.b).forEach((e) => say(r, e.t.padEnd(4) + (e.b ? " " : "*") + " " + S(e.n) + "/" + e.b + (e.t === "C" || e.ipsec ? " is directly connected, " + IF[e.oi] : ` [${e.ad}/${e.m}] via ${e.nh}, ${IF[e.oi]}`)));
@@ -896,7 +922,7 @@ cmd("up", "show ip route", (r) => {
 });
 cmd("up", "show ip interface brief", (r) => {
   say(r, "Interface".padEnd(23) + "IP-Address".padEnd(16) + "Status");
-  r.ifs.forEach((f, i) => f.hw || say(r, IF[i].padEnd(23) + (f.ip || "unassigned").padEnd(16) + (f.up ? "up" : "administratively down")));
+  r.ifs.forEach((f, i) => f.hw || say(r, IF[i].padEnd(23) + (f.ip || "unassigned").padEnd(16) + (f.up ? (portOn(r,i)?"up":"down") : "administratively down")));
 });
 cmd("up", "show ip protocols", (r) => {
   if (!r.rip && !r.ospf) say(r, "(\u52D5\u7684\u30EB\u30FC\u30C6\u30A3\u30F3\u30B0\u7121\u52B9)");
@@ -909,6 +935,7 @@ cmd("up", "show ip protocols", (r) => {
   }
   if (r.ospf) {
     say(r, `Routing Protocol is "ospf ${r.ospf.pid}"`);
+    if(r.ospf.rid)say(r,"  Router ID: "+r.ospf.rid);
     say(r, "  Redistributing: " + (r.ospf.redis.map((x) => x.s + " (metric " + x.m + ")").join(", ") || "ospf"));
     r.ospf.nets.forEach((s) => say(r, `  ${S(s.n)} ${S(s.w)} area ${s.a}`));
   }
@@ -921,7 +948,7 @@ cmd("up", "show ip ospf neighbor", (r) => {
 cmd("up", "show access-lists", (r) => {
   for (const k in r.acls) r.acls[k].forEach((x) => say(r, x.raw));
 });
-cmd("up", "show running-config", (r) => {
+cmd("upciorvabdef", "show running-config", (r) => {
   const g = () => say(r, "");
   say(r, "hostname " + r.name);
   if (r.ieee) {
@@ -956,8 +983,9 @@ cmd("up", "show running-config", (r) => {
     if (r.l3 && i < 100 && !f.sw && !f.bg) say(r, " no switchport");
     if (f.ip) say(r, " ip address " + f.ip + (r.wa ? "/" + B(f.mask) : " " + f.mask));
     else if (r.wa && !f.bg && f.ipn == null) say(r, " no ip address");
+    if(f.mss&&f.ipn==null)say(r," ip tcp adjust-mss "+f.mss);
     if (f.bg) say(r, " bridge ieee " + f.bg+(f.portProtected?" port-protected":""));
-    else if (f.sw) say(r, " switchport mode " + pm(f) + (pm(f) === "trunk" ? f.allow ? "\n switchport trunk allowed vlan " + f.allow.join(",") : "" : "\n switchport access vlan " + pv(f)));
+    else if (f.sw) say(r, " switchport mode " + pm(f) + (pm(f) === "trunk" ? f.allow ? "\n switchport trunk allowed vlan " + (f.allow.length?f.allow.join(","):"none") : "" : "\n switchport access vlan " + pv(f)));
     if(f.bridgeMss)say(r," bridge ip tcp adjust-mss "+f.bridgeMss);
     if (f.cost) say(r, " ip ospf cost " + f.cost);
     for (const k in f.acl) say(r, " ip access-group " + f.acl[k] + " " + k);
@@ -990,6 +1018,7 @@ cmd("up", "show running-config", (r) => {
   if (r.ospf) {
     g();
     say(r, "router ospf " + r.ospf.pid);
+    if(r.ospf.rid)say(r," router-id "+r.ospf.rid);
     r.ospf.nets.forEach((s) => say(r, r.wa ? ` network ${S(s.n)}/${B(S(~s.w >>> 0))} area ${s.a}` : ` network ${S(s.n)} ${S(s.w)} area ${s.a}`));
     r.ospf.redis.forEach(x=>say(r,redLine(r,x,true)));
     if (r.ospf.def) say(r, " default-information originate" + (r.ospf.def === 2 ? " always" : ""));
@@ -1123,7 +1152,7 @@ cmd("c", "bridge irb enable", () => {
 });
 const pfx = (s) => {
   const m = /^([\d.]+)\/(\d{1,2})$/.exec(s);
-  return m && +m[2] <= 32 ? [m[1], S(MK(+m[2]))] : null;
+  return m && V(m[1]) && +m[2] <= 32 ? [m[1], S(MK(+m[2]))] : null;
 }, sub = (r, t) => {
   r._ip = 1;
   run(r, t);
@@ -1381,21 +1410,19 @@ cmd("c", "no router ospf *", (r,a) => {
   if(!r.ospf||+r.ospf.pid!==+a[0])return "% OSPF process not found";
   r.ospf = null;
 });
-cmd("c", "access-list **", (r, a) => {
-  const [nm, ac, ...t] = a, std = +nm < 100;
-  if (ac !== "permit" && ac !== "deny") return "% permit/deny \u3092\u6307\u5B9A";
-  let p = "ip", i = 0;
-  if (!std) p = t[i++];
-  const sp = () => {
-    const x = t[i++];
-    if (x === "any") return [0, 4294967295];
-    if (x === "host") return [I(t[i++]), 0];
-    if (!V(x)) return [0, 4294967295];
-    return [I(x), V(t[i]) ? I(t[i++]) : 0];
-  };
-  const s = sp(), d = std ? [0, 4294967295] : sp();
-  (r.acls[nm] = r.acls[nm] || []).push({ a: ac, p, s, d, raw: "access-list " + a.join(" ") });
-});
+function parseAcl(a){
+  const [nm,ac,...t]=a,num=Number(nm),std=(num>=1&&num<=99)||(num>=1300&&num<=1999),ext=(num>=100&&num<=199)||(num>=2000&&num<=2699);
+  if(!/^\d+$/.test(nm||"")||(!std&&!ext)||!["permit","deny"].includes(ac))return "% Invalid ACL number or action";
+  let i=0;const p=std?"ip":t[i++];if(!["ip","icmp","tcp","udp"].includes(p))return "% Unsupported ACL protocol";
+  const address=()=>{const x=t[i++];if(x==="any")return [0,4294967295];if(x==="host"){const ip=t[i++];return V(ip)?[I(ip),0]:null;}if(!V(x))return null;if(V(t[i]))return [I(x),I(t[i++])];return std?[I(x),0]:null;};
+  const port=()=>{if(!["eq","neq","lt","gt","range"].includes(t[i]))return true;const op=t[i++],n=op==="range"?2:1;for(let j=0;j<n;j++){const v=t[i++];if(!v||!(/^\d+$/.test(v)&&Number(v)<=65535)&&!["www","http","https","ssh","telnet","ftp","ftp-data","smtp","domain","bootps","bootpc","ntp","snmp","pop3","imap","isakmp"].includes(v))return false;}return true;};
+  const s=address();if(!s)return "% Invalid ACL source";if((p==="tcp"||p==="udp")&&!port())return "% Invalid ACL source port";
+  const d=std?[0,4294967295]:address();if(!d)return "% Invalid ACL destination";if((p==="tcp"||p==="udp")&&!port())return "% Invalid ACL destination port";
+  if(["log","log-input"].includes(t[i]))i++;
+  if(i!==t.length)return "% Invalid ACL arguments";
+  return {a:ac,p,s,d,raw:"access-list "+a.join(" ")};
+}
+cmd("c","access-list **",(r,a)=>{const x=parseAcl(a);if(typeof x==="string")return x;(r.acls[a[0]]=r.acls[a[0]]||[]).push(x);});
 cmd("c", "no access-list *", (r, a) => {
   delete r.acls[a[0]];
 });
@@ -1470,10 +1497,13 @@ cmd("o", "network * * area *", (r, a) => {
   const m = ~I(a[1]) >>> 0;
   if (!cmask(S(m))) return "% Invalid wildcard mask";
   if ((I(a[0]) & I(a[1])) >>> 0 !== 0) return "% Inconsistent address and wildcard: \u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u30A2\u30C9\u30EC\u30B9\u306B\u3057\u3066\u304F\u3060\u3055\u3044 (\u4F8B " + S((I(a[0]) & m) >>> 0) + ")";
-  if (!r.ospf.nets.some((s) => s.n === I(a[0]) && s.w === I(a[1]))) r.ospf.nets.push({ n: I(a[0]), w: I(a[1]), a: a[2] });
+  const area=areaId(a[2]);if(area===null)return "% Invalid OSPF area";
+  r.ospf.nets=r.ospf.nets.filter(s=>!(s.n===I(a[0])&&s.w===I(a[1])));
+  r.ospf.nets.push({n:I(a[0]),w:I(a[1]),a:area});
 });
 cmd("o", "no network * * area *", (r, a) => {
-  r.ospf.nets = r.ospf.nets.filter((s) => !(s.n === I(a[0]) && s.w === I(a[1])));
+  if(!V(a[0])||!V(a[1])||areaId(a[2])===null)return "% Invalid OSPF network";
+  r.ospf.nets = r.ospf.nets.filter(s=>!(s.n===I(a[0])&&s.w===I(a[1])&&areaId(s.a)===areaId(a[2])));
 });
 function redLine(r,x,ospf){
   return " redistribute "+x.s+(x.pid?" "+x.pid:"")+(x.m!=null?" metric "+x.m:"")+(ospf?((x.ty===1||x.explicitType===true)?" metric-type "+(x.ty||2):"")+(x.subnets!==false?" subnets":""):"");
@@ -1508,8 +1538,7 @@ cmd("ro", "passive-interface *", (r, a) => {
   if (i < 0) return "% Invalid interface";
   RP(r).pas.push(IF[i]);
 });
-cmd("ro", "router-id *", () => {
-});
+cmd("o", "router-id *", (r,a) => {if(!V(a[0])||a[0]==="0.0.0.0")return "% Invalid router ID";r.ospf.rid=a[0];});
 cmd("r", "version *", (r, a) => {
   if (a[0] !== "1" && a[0] !== "2") return "% version 1|2";
   r.rip.ver = +a[0];
@@ -1647,7 +1676,7 @@ cmd("f", "peer *", (r, a) => {
   cur(r, "ipsProf").peer = a[0];
 });
 cmd("i", "ip tcp adjust-mss *", (r, a) => {
-  cf(r).mss = a[0];
+  if(a[0]!=="auto"&&(!/^\d+$/.test(a[0])||+a[0]<1||+a[0]>65535))return "% Invalid MSS";cf(r).mss = a[0];
 });
 cmd("i", "ipsec map *", (r, a) => {
   const f = cf(r);
@@ -1658,8 +1687,8 @@ cmd("i", "ipsec map *", (r, a) => {
 cmd("i", "no ipsec map", (r) => {
   delete cf(r).map;
 });
-cmd("c", "save", (r) => say(r, "Building configuration...\n[OK]"));
-cmd("pc", "reboot", (r) => say(r, "(\u30B7\u30DF\u30E5\u30EC\u30FC\u30BF\u3067\u306F\u518D\u8D77\u52D5\u3057\u307E\u305B\u3093\u3002\u8A2D\u5B9A\u306F\u305D\u306E\u307E\u307E\u4FDD\u6301\u3055\u308C\u307E\u3059)"));
+cmd("pc", "save", saveStartup);
+cmd("pc", "reboot", (r) => {if(!r.wa)return "% Use reload";r.pendingConfirm="reload";say(r,"Are you sure you want to reboot the router? (Yes/No):");});
 cmd("up", "show vpn", (r) => {
   if (!r.vpn) return "% VPN\u306FVPN\u30B7\u30EA\u30FC\u30BA\u306E\u307F";
   let c = 0;
@@ -1740,31 +1769,24 @@ cmd("i", "no switchport", (r) => {
   if (f.bg) return "% bridge ieee \u3092\u89E3\u9664\u3057\u3066\u304F\u3060\u3055\u3044 (no bridge ieee)";
   f.sw = 0;
 });
+function toSwitchport(f){f.ip="";f.mask="";f.sw=1;f.mode=f.mode||"access";f.vlan=f.vlan||1;}
 cmd("i", "switchport mode *", (r, a) => {
   const m = ["access", "trunk"].find((x) => x.startsWith(a[0]));
   if (!m) return "% access|trunk";
-  cf(r).mode = m;
-  cf(r).sw = 1;
+  const f=cf(r);if(f.bg||f.svi!=null||f.tun||f.ipn!=null)return "% Invalid switchport interface";toSwitchport(f);f.mode=m;
 });
 cmd("i", "switchport access vlan *", (r, a) => {
   const v = +a[0];
   if (!(v > 0 && v < 100)) return "% VLAN\u756A\u53F7\u306F1-99";
-  cf(r).vlan = v;
-  cf(r).sw = 1;
+  const f=cf(r);if(f.bg||f.svi!=null||f.tun||f.ipn!=null)return "% Invalid switchport interface";toSwitchport(f);f.vlan=v;
   r.vl[v] = r.vl[v] || nv(v);
 });
-cmd("i", "switchport trunk allowed vlan **", (r, a) => {
-  const f = cf(r), add = a[0] === "add", s = (add ? a.slice(1) : a).join(""), L = [];
-  f.sw = 1;
-  if (s === "all") {
-    f.allow = null;
-    return;
-  }
-  s.split(",").forEach((x) => {
-    const [p, q] = x.split("-").map(Number);
-    for (let v = p; v <= (q || p); v++) if (v > 0 && v < 100) L.push(v);
-  });
-  f.allow = add && f.allow ? [.../* @__PURE__ */ new Set([...f.allow, ...L])] : L;
+cmd("i", "switchport trunk allowed vlan **", (r,a)=>{
+  const f=cf(r);if(f.bg||f.svi!=null||f.tun||f.ipn!=null)return "% Invalid switchport interface";
+  const op=["add","remove","except"].includes(a[0])?a.shift():"set",s=a.join(""),all=Array.from({length:99},(_,i)=>i+1);
+  let L=[];if(s==="all")L=all;else if(s!=="none"){if(!s)return "% Incomplete VLAN list";for(const item of s.split(",")){const m=/^(\d+)(?:-(\d+))?$/.exec(item);if(!m)return "% Invalid VLAN list";const p=+m[1],q=+(m[2]||m[1]);if(p<1||q>99||q<p)return "% Invalid VLAN range";for(let v=p;v<=q;v++)L.push(v);}}
+  const old=f.allow??all;const result=op==="add"?[...old,...L]:op==="remove"?old.filter(v=>!L.includes(v)):op==="except"?all.filter(v=>!L.includes(v)):L;
+  toSwitchport(f);const list=[...new Set(result)].sort((x,y)=>x-y);f.allow=list.length===all.length?null:list;
 });
 
 /* Explicit negation handlers: reset only the selected configuration. */
@@ -1819,7 +1841,7 @@ cmd("up", "show vlan brief", (r) => {
 cmd("up", "show interfaces trunk", (r) => {
   say(r, "Port    Mode   Allowed vlans");
   r.ifs.forEach((f, i) => {
-    if (i < 100 && f.sw && pm(f) === "trunk") say(r, IF[i].padEnd(23) + "trunk  " + (f.allow ? f.allow.join(",") : "1-99"));
+    if (i < 100 && f.sw && pm(f) === "trunk") say(r, IF[i].padEnd(23) + "trunk  " + (f.allow ? (f.allow.length?f.allow.join(","):"none") : "1-99"));
   });
 });
 cmds.forEach((c) => {
@@ -1827,6 +1849,7 @@ cmds.forEach((c) => {
     const f = c[2], no = c[1][0] === "no";
     c[2] = (r, a) => {
       if (!(r.l3 || r.wa || r.t === "sw")) return "% Invalid input (\u3053\u306E\u6A5F\u5668\u306B\u30B9\u30A4\u30C3\u30C1\u30DD\u30FC\u30C8\u306F\u3042\u308A\u307E\u305B\u3093)";
+      if (!physicalPorts(r).includes(r.ctx)||r.wa&&!cf(r).hw) return "% Switchport command requires a physical switch port";
       if (no && r.t === "sw") return "% \u30B9\u30A4\u30C3\u30C1\u3067\u306F\u30EB\u30FC\u30C6\u30C3\u30C9\u30DD\u30FC\u30C8\u306B\u3067\u304D\u307E\u305B\u3093 (L3\u30B9\u30A4\u30C3\u30C1\u3092\u4F7F\u3063\u3066\u304F\u3060\u3055\u3044)";
       return f(r, a);
     };
@@ -2590,12 +2613,13 @@ function panel() {
   if (d.t === "pc") h += `<label>IP\u30A2\u30C9\u30EC\u30B9</label><input data-k="ip" value="${d.ifs[0].ip}"><label>\u30B5\u30D6\u30CD\u30C3\u30C8\u30DE\u30B9\u30AF</label><input data-k="mask" value="${d.ifs[0].mask}"><label>\u30C7\u30D5\u30A9\u30EB\u30C8\u30B2\u30FC\u30C8\u30A6\u30A7\u30A4</label><input data-k="gw" value="${d.gw}">`;
   h += `<div class="con ${d.t==="pc"?"pc-cmd":""}" id="con"><div class="terminal-log" id="terminalLog"></div></div><div class="pl ${d.t==="pc"?"pc-cmd":""}"><span id="pr"></span><input id="ci" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"></div><div id="mobileAssist"><label><input type="checkbox" id="assistToggle">コマンド入力補助</label><div id="mobileCandidates"></div></div><div class="qk" id="qk"></div><div class="hint">${d.t !== "pc" ? "Tab\u3067\u88DC\u5B8C / ? \u3067\u30B3\u30DE\u30F3\u30C9\u4E00\u89A7 / \u2191\u2193\u3067\u5C65\u6B74 / \u4F8B: show ip route" : "ping x.x.x.x / tracert x.x.x.x / ipconfig / cls / help"}</div>`;
   p.innerHTML = h;
+  const validatePc=()=>{if(d.t!=="pc")return;const f=d.ifs[0];p.querySelectorAll("[data-k]").forEach(input=>{const k=input.dataset.k,value=input.value.trim();let msg="";if(k==="ip"&&value&&(!V(value)||(cmask(f.mask)&&!validHost(value,f.mask))))msg="有効なホストIPアドレスを入力してください";if(k==="mask"&&(!cmask(value)||value==="0.0.0.0"))msg="有効なサブネットマスクを入力してください";if(k==="gw"&&value&&!pcGwValid(d))msg="同一サブネットの有効なゲートウェイを入力してください";input.setCustomValidity(msg);input.setAttribute("aria-invalid",String(!!msg));input.title=msg;input.style.borderColor=msg?"#dc2626":"";});};
   p.querySelectorAll("[data-k]").forEach((i) => i.oninput = () => {
     const k = i.dataset.k;
     if (k === "gw") d.gw = i.value.trim();
     else d.ifs[0][k] = i.value.trim();
-    draw();
-  });
+    validatePc();draw();
+  });validatePc();
   const ci = $("ci"), toggle=$("assistToggle");
   toggle.checked=mobileAssistEnabled;
   toggle.onchange=()=>{mobileAssistEnabled=toggle.checked;try{localStorage.setItem("practice_tool.assist",String(mobileAssistEnabled));}catch(e){}refreshCandidates(d,ci);};
