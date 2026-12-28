@@ -144,31 +144,47 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 .device-help-dialog ul{margin:0;padding-left:20px;font-size:14px;line-height:1.65}
 .device-help-dialog li+li{margin-top:5px}
 @media(max-width:900px){.device-tool-group>button{min-height:40px}.device-tool-group>.device-info{width:40px;min-width:40px}}
-/* Original responsive LTE management UI. */
-.lte-ui{display:grid;gap:12px;color:var(--text);min-width:0}
-.lte-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-.lte-head h2{margin:0;font-size:20px;line-height:1.25}
-.lte-head small{color:var(--sub)}
-.lte-state{border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;background:var(--bg);color:var(--sub);border:1px solid var(--line);white-space:nowrap}
+/* Training-specific LTE management console; responsive controls follow the supplied setup procedure. */
+.lte-ui{display:grid;gap:12px;color:var(--text);min-width:0;font-size:13px}
+.lte-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:4px 0 9px;border-bottom:1px solid var(--line)}
+.lte-head h2{margin:0;font-size:19px;line-height:1.25}
+.lte-head small{display:block;color:var(--sub);margin-top:4px;font-size:11px}
+.lte-state{border-radius:999px;padding:5px 9px;font-size:11px;font-weight:700;background:var(--bg);color:var(--sub);border:1px solid var(--line);white-space:nowrap}
 .lte-state.up{color:var(--ok);border-color:var(--ok)}
-.lte-status{font-size:12px;line-height:1.5;background:var(--bg);padding:8px 10px;border:1px solid var(--line);border-radius:7px;overflow-wrap:anywhere}
-.lte-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.lte-tabs button{padding:6px 3px;min-height:38px;font-size:12px;white-space:normal}
-.lte-form{display:grid;gap:10px}
-.lte-form section[hidden]{display:none}
-.lte-form section{display:grid;gap:8px}
-.lte-form h3{margin:5px 0 0;font-size:14px;border-bottom:1px solid var(--line);padding-bottom:4px}
-.lte-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.lte-fields label{margin:0;display:grid;gap:4px;font-size:12px;line-height:1.3;color:var(--sub);min-width:0}
-.lte-fields input,.lte-fields select{font-size:14px;min-width:0;width:100%;height:36px;padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text)}
-.lte-fields .check{display:flex;align-items:center;flex-direction:row;gap:6px;min-height:36px}
-.lte-fields .check input{width:18px;height:18px}
-.lte-form .lte-wide{grid-column:1/-1}
-.lte-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.lte-actions button{min-height:40px;font-weight:600}
+.lte-status{font-size:12px;line-height:1.5;padding:7px 10px;border-left:3px solid var(--line);background:var(--bg);overflow-wrap:anywhere}
+.lte-status.up{border-left-color:var(--ok)}
+.lte-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:7px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.lte-tabs button{padding:7px 4px;min-height:42px;font-size:12px;white-space:normal;line-height:1.35;border-radius:7px}
+.lte-tabs button.on{background:var(--acc);color:white;border-color:var(--acc);font-weight:700}
+.lte-workspace{min-width:0}
+.lte-page[hidden]{display:none}
+.lte-page{display:grid;gap:14px;min-width:0}
+.lte-form{display:grid;gap:0;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden;min-width:0}
+.lte-form h3{margin:0;padding:12px 12px 10px;font-size:14px;line-height:1.4;border-bottom:2px solid var(--acc);font-weight:700}
+.lte-phase{margin:0;padding:9px 12px;background:var(--bg);color:var(--sub);font-size:12px;font-weight:700;border-bottom:1px solid var(--line)}
+.lte-fields{display:grid;min-width:0}
+.lte-row{display:grid;grid-template-columns:minmax(95px,0.9fr) minmax(0,1.12fr);align-items:center;gap:8px;padding:9px 10px;border-bottom:1px solid var(--line);min-width:0}
+.lte-row:last-child{border-bottom:0}
+.lte-row-title{display:block;margin:0;color:var(--text);font-size:12px;line-height:1.5;font-weight:500;overflow-wrap:anywhere}
+.lte-control{display:grid;min-width:0;gap:4px}
+.lte-control>input,.lte-control>select,.lte-secret>input{box-sizing:border-box;font-size:14px;min-width:0;width:100%;height:39px;padding:7px 8px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text)}
+.lte-control>input[readonly]{color:var(--sub)}
+.lte-control input[aria-invalid="true"]{border-color:#dc2626}
+.lte-help{font-size:10px;color:var(--sub);line-height:1.35}
+.lte-toggle,.lte-radio{display:flex;align-items:center;gap:7px;margin:0;min-height:38px;font-size:12px;color:var(--text);cursor:pointer}
+.lte-radio-list{display:flex;align-items:center;flex-wrap:wrap;column-gap:12px;row-gap:0;min-width:0}
+.lte-radio input,.lte-toggle input{width:18px;height:18px;flex:none;accent-color:var(--acc);margin:0}
+.lte-secret{display:flex;gap:4px;min-width:0}
+.lte-secret>input{flex:1}
+.lte-secret button{min-width:38px;padding:4px 6px;font-size:11px}
+.lte-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:10px;border-top:1px solid var(--line);background:var(--bg)}
+.lte-actions button{min-height:40px;min-width:76px;font-weight:600}
 .lte-save{background:var(--acc);border-color:var(--acc);color:white}
-.lte-note{font-size:11px;color:var(--sub);line-height:1.5}
-@media(max-width:380px){.lte-fields{grid-template-columns:1fr}.lte-tabs button{font-size:11px}}
+.lte-message{font-size:11px;line-height:1.5;color:var(--sub);flex-basis:100%;min-height:1.4em;overflow-wrap:anywhere}
+.lte-message.error{color:#dc2626}
+.lte-message.success{color:var(--ok)}
+.lte-note{font-size:11px;color:var(--sub);line-height:1.5;padding:8px 0 2px}
+@media(max-width:380px){.lte-row{grid-template-columns:1fr;gap:4px;padding:8px 10px}.lte-tabs button{font-size:11px}.lte-row-title{font-weight:600}}
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
@@ -2530,77 +2546,102 @@ function refreshCandidates(d,ci){
 }
 function ltePanel(d,p){
   const c=d.lte;
-  const field=(key,label,kind="text",options=[],wide=false)=>({key,label,kind,options,wide});
-  const F=field, selField=(key,label,options)=>F(key,label,"select",options), chk=(key,label)=>F(key,label,"checkbox"), num=(key,label)=>F(key,label,"number");
+  const F=(key,label,kind="text",options=[],help="")=>({key,label,kind,options,help});
+  const S=(key,label,options,help="")=>F(key,label,"select",options,help), C=(key,label)=>F(key,label,"checkbox"), N=(key,label,help="")=>F(key,label,"number",[],help);
+  const R=(key,label,options)=>F(key,label,"radio",options);
   const sections=[
-    {label:"基本 / LAN",groups:[["SIM・LAN",[
-      F("sim","SIMアドレス（設定済み）","readonly",[],true),F("lanIp","LAN IPアドレス","ip"),F("lanMask","LANサブネットマスク","mask")
-    ]]]},
-    {label:"VPN",groups:[["タイプ設定",[selField("vpnType","VPN接続",["IPsec"]),chk("vpnEnabled","VPN有効")]],["IPsec1（LTE）",[
-      chk("ipsecEnabled","IPsec1 有効"),selField("iface","インターフェース",["LTE"]),selField("tunnel","トンネルモード",["ESP"]),F("gateway","対向SIMアドレス","ip"),selField("localType","自局IPタイプ",["Single Address"]),F("local","自局Loopback","ip"),selField("remoteType","対向局IPタイプ",["Single Address"]),F("remote","対向Loopback","ip"),selField("keyManagement","キー管理方式",["IKE"])
-    ]]]},
-    {label:"IKE",groups:[["IKE設定（LTE）",[
-      selField("auth","認証方式",["Pre-Shared"]),F("psk","事前共有キー","password",[],true),chk("pfs","PFS方式"),num("dpd","DPDインターバル（秒）"),selField("rekey","キー再生成",["On","Off"]),selField("idType","ID type",["None","IP Address"])
-    ]],["Phase 1",[
-      selField("ikeMode","モード",["Main","Aggressive"]),selField("ikeEnc","暗号化",["AES256","AES192","AES128","3DES"]),selField("ikeAuth","認証",["MD5","SHA1","SHA256"]),selField("ikeDh","Diffie-Hellman",["768","1024","1536","2048"]),num("ikeLife","ISAKMP SA生存時間")
-    ]],["Phase 2",[
-      selField("espEnc","暗号化",["AES256","AES192","AES128","3DES"]),selField("espAuth","認証",["MD5","SHA1","SHA256"]),selField("espDh","Diffie-Hellman",["768","1024","1536","2048"]),num("espLife","IPsec SA生存時間")
-    ]]]},
-    {label:"経路 / フィルタ",groups:[["静的ルーティング",[
-      chk("routeEnabled","静的ルーティング有効"),F("routeDest","宛先Loopback","ip"),F("routeMask","宛先サブネットマスク","mask"),selField("routeIf","宛先インターフェース",["LAN"]),F("routeGw","ゲートウェイIP","ip"),num("metric","メトリック")
-    ]],["ポリシー",[selField("policy","ポリシー",["ACCEPT","DROP"])]],["IPフィルター（1ルール）",[
-      chk("filterEnabled","IPフィルター有効"),selField("filterIf","入力インターフェース",["LTE","LAN"]),selField("filterAction","ポリシー",["ACCEPT","DROP"]),F("filterName","フィルター名"),selField("filterProto","プロトコル",["ANY","ESP","TCP","UDP","ICMP"]),F("filterSrc","送信元IP","ip"),F("filterSrcMask","送信元マスク","mask"),F("filterDst","宛先IP","ip"),F("filterDstMask","宛先マスク","mask"),F("filterSport","送信元ポート"),F("filterDport","宛先ポート")
-    ]]]}
+    {label:"基本・LAN",cards:[{title:"LAN設定",blocks:[{fields:[
+      F("sim","SIMアドレス","readonly",[],"SIM設定済み・変更不可"),F("lanIp","LAN IPアドレス","ip"),F("lanMask","LAN サブネットマスク","mask")
+    ]}]}]},
+    {label:"VPN / IPsec",cards:[
+      {title:"タイプ設定",blocks:[{fields:[S("vpnType","VPN接続",["IPsec"]),C("vpnEnabled","VPN有効")]}]},
+      {title:"IPsec1設定（LTE）",blocks:[{fields:[
+        C("ipsecEnabled","IPsec1（LTE）有効"),S("iface","インターフェース設定",["LTE"]),S("tunnel","トンネルモード",["ESP"]),F("gateway","ゲートウェイIPアドレス","ip",[],"対向LTEのSIMアドレス"),
+        S("localType","自局IPアドレスタイプ",["Single Address"]),F("local","自局IPアドレス","ip",[],"自局側モバイルルーターのLoopback"),
+        S("remoteType","対向局IPアドレスタイプ",["Single Address"]),F("remote","対向局IPアドレス","ip",[],"対向側モバイルルーターのLoopback"),S("keyManagement","キー管理方式",["IKE"])
+      ]}]}
+    ]},
+    {label:"IKE設定",cards:[{title:"IKE1設定（LTE）",blocks:[
+      {fields:[S("auth","認証方式",["Pre-Shared"]),F("psk","事前共有キー","password"),C("pfs","PFS方式"),N("dpd","DPDインターバル","0～65535 秒"),S("rekey","キー再生成",["On","Off"]),S("idType","Id type",["None","IP Address"])]},
+      {heading:"Phase 1",fields:[S("ikeMode","モード",["Main","Aggressive"]),S("ikeEnc","暗号化アルゴリズム",["AES256","AES192","AES128","3DES"]),S("ikeAuth","認証アルゴリズム",["MD5","SHA1","SHA256"]),S("ikeDh","Diffie-Hellman交換",["768","1024","1536","2048"]),N("ikeLife","ISAKMP SA生存時間","秒")]},
+      {heading:"Phase 2",fields:[S("espEnc","暗号化アルゴリズム",["AES256","AES192","AES128","3DES"]),S("espAuth","認証アルゴリズム",["MD5","SHA1","SHA256"]),S("espDh","Diffie-Hellman交換",["768","1024","1536","2048"]),N("espLife","IPsec SA生存時間","秒")]}
+    ]}]},
+    {label:"ルーティング",cards:[{title:"ルーティング設定",blocks:[{fields:[
+      C("routeEnabled","静的ルーティング有効"),F("routeDest","宛先IPアドレス","ip",[],"自局側モバイルルーターのLoopback"),F("routeMask","宛先サブネットマスク","mask"),
+      S("routeIf","宛先インターフェース",["LAN"]),F("routeGw","ゲートウェイIPアドレス","ip",[],"接続するモバイルルーターのWANアドレス"),N("metric","メトリック値")
+    ]}]}]},
+    {label:"ポリシー",cards:[{title:"ポリシー設定",blocks:[{fields:[R("policy","ポリシー",[["DROP","DROP"],["ACCEPT","ACCEPT"]])]}]}]},
+    {label:"IPフィルター",cards:[{title:"IPフィルター設定",blocks:[{fields:[
+      R("filterEnabled","IPフィルター有効",[[false,"無効"],[true,"有効"]]),S("filterIf","入力インターフェース",["LTE","LAN"]),S("filterAction","ポリシー",["ACCEPT","DROP"]),F("filterName","フィルター名"),
+      S("filterProto","プロトコル",["ANY","ESP","TCP","UDP","ICMP"]),F("filterSrc","送信元IPアドレス","ip"),F("filterSrcMask","送信元サブネットマスク","mask"),F("filterDst","宛先IPアドレス","ip"),F("filterDstMask","宛先サブネットマスク","mask"),F("filterSport","送信元ポート","text",[],"ポート番号 または 範囲"),F("filterDport","宛先ポート","text",[],"ポート番号 または 範囲")
+    ]}]}]}
   ];
   p.textContent="";
-  const root=document.createElement("div");root.className="lte-ui";p.appendChild(root);
-  const head=document.createElement("div");head.className="lte-head";root.appendChild(head);
-  const identity=document.createElement("div");const title=document.createElement("h2");title.textContent=d.name;identity.appendChild(title);const sim=document.createElement("small");sim.textContent="SIM 設定済み / "+c.sim;identity.appendChild(sim);head.appendChild(identity);
-  const diag=lteTunnel(d),badge=document.createElement("span");badge.className="lte-state"+(diag.err?"":" up");badge.textContent=diag.err?"IPsec DOWN":"IPsec UP";head.appendChild(badge);
-  const status=document.createElement("div");status.className="lte-status";status.textContent=diag.err||("対向 "+diag.B.name+"："+diag.B.lte.sim+" / IPsec 設定一致");root.appendChild(status);
-  const tabs=document.createElement("div");tabs.className="lte-tabs";root.appendChild(tabs);
-  const form=document.createElement("form");form.className="lte-form";root.appendChild(form);
-  const inputs={},panes=[],buttons=[];
+  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
+  const root=el("div","lte-ui");p.appendChild(root);
+  const head=el("div","lte-head"),identity=el("div"),title=el("h2","",d.name),model=el("small","","uM310R / 詳細設定");
+  identity.append(title,model);head.appendChild(identity);const badge=el("span","lte-state");head.appendChild(badge);root.appendChild(head);
+  const status=el("div","lte-status");status.setAttribute("role","status");root.appendChild(status);
+  const refreshStatus=()=>{const diag=lteTunnel(d);badge.className="lte-state"+(diag.err?"":" up");badge.textContent=diag.err?"IPsec DOWN":"IPsec UP";status.className="lte-status"+(diag.err?"":" up");status.textContent=diag.err||("対向 "+diag.B.name+"："+diag.B.lte.sim+" / IPsec 設定一致");};
+  refreshStatus();
+  const tabs=el("nav","lte-tabs");tabs.setAttribute("aria-label","LTE詳細設定");root.appendChild(tabs);
+  const workspace=el("div","lte-workspace");root.appendChild(workspace);
+  const panes=[],buttons=[];
+  const readValue=key=>key==="lanIp"?d.ifs[80].ip:key==="lanMask"?d.ifs[80].mask:c[key];
   function activate(index){d.lteTab=index;panes.forEach((x,i)=>x.hidden=i!==index);buttons.forEach((b,i)=>{b.classList.toggle("on",i===index);b.setAttribute("aria-pressed",String(i===index));});}
   sections.forEach((section,index)=>{
-    const button=document.createElement("button");button.type="button";button.textContent=section.label;button.onclick=()=>activate(index);tabs.appendChild(button);buttons.push(button);
-    const pane=document.createElement("section");form.appendChild(pane);panes.push(pane);
-    section.groups.forEach(([heading,fields])=>{
-      const h=document.createElement("h3");h.textContent=heading;pane.appendChild(h);
-      const grid=document.createElement("div");grid.className="lte-fields";pane.appendChild(grid);
-      fields.forEach(spec=>{
-        const label=document.createElement("label");if(spec.wide)label.classList.add("lte-wide");if(spec.kind==="checkbox")label.classList.add("check");
-        const caption=document.createElement("span");caption.textContent=spec.label;
-        const input=document.createElement(spec.kind==="select"?"select":"input");input.name=spec.key;
-        if(spec.kind==="select")spec.options.forEach(value=>{const o=document.createElement("option");o.value=value;o.textContent=value;input.appendChild(o);});
-        else{input.type=["checkbox","number","password"].includes(spec.kind)?spec.kind:"text";if(spec.kind==="number"){input.min="0";input.step="1";}if(spec.kind==="readonly")input.readOnly=true;if(["ip","mask"].includes(spec.kind))input.setAttribute("inputmode","decimal");if(spec.kind==="password")input.autocomplete="new-password";}
-        const value=spec.key==="lanIp"?d.ifs[80].ip:spec.key==="lanMask"?d.ifs[80].mask:c[spec.key];
-        if(spec.kind==="checkbox")input.checked=!!value;else input.value=value??"";
-        input.setAttribute("aria-label",spec.label);inputs[spec.key]={input,spec};
-        if(spec.kind==="checkbox"){label.appendChild(input);label.appendChild(caption);}else{label.appendChild(caption);label.appendChild(input);}
-        grid.appendChild(label);
+    const button=el("button","",section.label);button.type="button";button.onclick=()=>activate(index);tabs.appendChild(button);buttons.push(button);
+    const pane=el("section","lte-page");workspace.appendChild(pane);panes.push(pane);
+    section.cards.forEach(card=>{
+      const form=el("form","lte-form");form.noValidate=true;pane.appendChild(form);const heading=el("h3","",card.title);form.appendChild(heading);
+      const inputs=[];
+      card.blocks.forEach(block=>{
+        if(block.heading)form.appendChild(el("h4","lte-phase",block.heading));
+        const grid=el("div","lte-fields");form.appendChild(grid);
+        block.fields.forEach(spec=>{
+          const row=el("div","lte-row"),label=el("label","lte-row-title",spec.label),control=el("div","lte-control");
+          const id="lte-"+d.id+"-"+spec.key;label.htmlFor=id;row.append(label,control);grid.appendChild(row);
+          let input,read,write;
+          if(spec.kind==="radio"){
+            const radioList=el("div","lte-radio-list");radioList.setAttribute("role","radiogroup");radioList.setAttribute("aria-label",spec.label);radioList.id=id;control.appendChild(radioList);
+            const choices=spec.options.map(([value,labelText],n)=>{const option=el("label","lte-radio"),r=el("input");r.type="radio";r.name=spec.key;r.id=id+"-"+n;r.value=String(value);option.append(r,el("span","",labelText));radioList.appendChild(option);return {r,value};});
+            input=choices[0].r;label.htmlFor=input.id;
+            read=()=>choices.find(x=>x.r.checked)?.value;
+            write=value=>choices.forEach(x=>x.r.checked=x.value===value||String(x.value)===String(value));
+          }else{
+            input=el(spec.kind==="select"?"select":"input");input.id=id;input.name=spec.key;input.setAttribute("aria-label",spec.label);
+            if(spec.kind==="select")spec.options.forEach(value=>{const o=el("option","",value);o.value=value;input.appendChild(o);});
+            else{input.type=["checkbox","number","password"].includes(spec.kind)?spec.kind:"text";if(spec.kind==="number"){input.min=spec.key==="dpd"?"0":"1";input.max="65535";input.step="1";}if(spec.kind==="readonly")input.readOnly=true;if(["ip","mask"].includes(spec.kind))input.setAttribute("inputmode","decimal");if(spec.kind==="password")input.autocomplete="new-password";}
+            if(spec.kind==="checkbox"){const wrapper=el("label","lte-toggle");wrapper.append(input,el("span","","有効"));control.appendChild(wrapper);}
+            else if(spec.kind==="password"){const wrapper=el("div","lte-secret"),toggle=el("button","","表示");toggle.type="button";toggle.setAttribute("aria-label","事前共有キーの表示切替");toggle.onclick=()=>{input.type=input.type==="password"?"text":"password";toggle.textContent=input.type==="password"?"表示":"隠す";};wrapper.append(input,toggle);control.appendChild(wrapper);}
+            else control.appendChild(input);
+            read=()=>spec.kind==="checkbox"?input.checked:String(input.value).trim();
+            write=value=>{if(spec.kind==="checkbox")input.checked=!!value;else input.value=value??"";};
+          }
+          write(readValue(spec.key));if(spec.help)control.appendChild(el("small","lte-help",spec.help));inputs.push({spec,input,read,write});
+        });
       });
+      const actions=el("div","lte-actions"),apply=el("button","lte-save","設定"),cancel=el("button","","戻す"),message=el("div","lte-message","");
+      apply.type="submit";cancel.type="button";message.setAttribute("role","status");actions.append(apply,cancel,message);form.appendChild(actions);
+      const indicate=(text="",kind="")=>{message.textContent=text;message.className="lte-message"+(kind?" "+kind:"");};
+      form.addEventListener("input",()=>indicate("未適用の変更があります"));form.addEventListener("change",()=>indicate("未適用の変更があります"));
+      cancel.onclick=()=>{inputs.forEach(({spec,input,write})=>{write(readValue(spec.key));input.removeAttribute("aria-invalid");});indicate("入力値を設定済みの内容に戻しました");};
+      form.onsubmit=e=>{
+        e.preventDefault();const values={};let error=null;
+        for(const {spec,input,read} of inputs){
+          input.removeAttribute("aria-invalid");if(spec.kind==="readonly")continue;let value=read();
+          if((spec.kind==="ip"&&value&&!V(value))||(spec.kind==="mask"&&!cmask(value)))error={input,text:spec.label+"：正しいIPv4アドレスまたはマスクを入力してください。"};
+          if(spec.kind==="number"){if(!/^\d+$/.test(value)||+value>65535||(spec.key!=="dpd"&&+value<1))error={input,text:spec.label+"：設定値を確認してください。"};else value=+value;}
+          if(error){error.input.setAttribute("aria-invalid","true");error.input.focus();indicate(error.text,"error");return;}
+          values[spec.key]=value;
+        }
+        if(Object.prototype.hasOwnProperty.call(values,"lanIp")){d.ifs[80].ip=values.lanIp;d.ifs[80].mask=values.lanMask;delete values.lanIp;delete values.lanMask;}
+        Object.assign(c,values);cfgV++;draw();refreshStatus();indicate("設定を反映しました","success");$("msg").textContent=d.name+"："+card.title+"を設定しました。";
+      };
     });
   });
-  const note=document.createElement("div");note.className="lte-note";note.textContent="練成用：SIM網・IPsecは通信判定による模擬動作です。SA時間・DPD・再生成のタイマー、LAN入力フィルターとTCP/UDPポート判定は未シミュレート。";form.appendChild(note);
-  const actions=document.createElement("div");actions.className="lte-actions";form.appendChild(actions);
-  const apply=document.createElement("button");apply.type="submit";apply.className="lte-save";apply.textContent="設定を適用";actions.appendChild(apply);
-  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="変更を破棄";cancel.onclick=()=>ltePanel(d,p);actions.appendChild(cancel);
-  const message=document.createElement("div");message.setAttribute("role","status");message.style.fontSize="12px";form.appendChild(message);
-  form.noValidate=true;
-  form.onsubmit=e=>{
-    e.preventDefault();const values={};
-    for(const [key,{input,spec}] of Object.entries(inputs)){
-      if(spec.kind==="readonly")continue;
-      let value=spec.kind==="checkbox"?input.checked:String(input.value).trim();
-      if((spec.kind==="ip"&&value&&!V(value))||(spec.kind==="mask"&&!cmask(value))){message.textContent=spec.label+"：正しいIPv4アドレスまたはマスクを入力してください。";return;}
-      if(spec.kind==="number"){if(!/^\d+$/.test(value)||+value>65535||(key!=="dpd"&&+value<1)){message.textContent=spec.label+"：整数の設定値を確認してください。";return;}value=+value;}
-      values[key]=value;
-    }
-    d.ifs[80].ip=values.lanIp;d.ifs[80].mask=values.lanMask;delete values.lanIp;delete values.lanMask;
-    Object.assign(c,values);cfgV++;draw();ltePanel(d,p);$("msg").textContent=d.name+" のLTE設定を適用しました。";
-  };
-  activate(Math.min(3,Math.max(0,Number(d.lteTab)||0)));
+  const note=el("div","lte-note","練成用設定画面（IPsecのみ）。SIMは設定済みです。SAタイマー・DPD・再生成、LANフィルターおよびTCP/UDPポートの通信判定は未実装です。");root.appendChild(note);
+  activate(Math.min(sections.length-1,Math.max(0,Number(d.lteTab)||0)));
 }
 function panel() {
   const d = get(sel), p = $("pn");
