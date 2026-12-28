@@ -2372,8 +2372,22 @@ function draw() {
       el("circle", { cx: d.x, cy: d.y, r: 25, fill: "#1f78d1", stroke: st, "stroke-width": 2.5 }, g);
       el("path", { d: `M${d.x - 16} ${d.y}h32m-7-5l7 5-7 5M${d.x - 16} ${d.y}m7-5l-7 5 7 5M${d.x} ${d.y - 16}v32m-5-7l5 7 5-7M${d.x} ${d.y - 16}m-5 7l5-7 5 7`, stroke: "#fff", fill: "none", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
     }
-    const t = el("text", { x: d.x, y: d.y + 40, "text-anchor": "middle", fill: txt, "font-size": 12 }, g);
+    const t = el("text", { x: d.x, y: d.y + (d.t==="lte"?32:40), "text-anchor": "middle", fill: txt, "font-size": 12 }, g);
     t.textContent = d.name;
+    if(d.t==="lte"){
+      const lan=d.ifs[80],sim=d.lte?.sim;
+      const simLabel="SIM "+(V(sim)?sim:"未設定");
+      const lanLabel="LAN "+(lan&&V(lan.ip)&&cmask(lan.mask)?lan.ip+"/"+B(lan.mask):"未設定");
+      const labels=[{text:simLabel,color:"#07867d"},{text:lanLabel,color:acc}];
+      // Keep the address labels readable even when the device is near an edge.
+      const above=d.y+64>436,firstY=above?d.y-47:d.y+46;
+      labels.forEach(({text,color},i)=>{
+        const width=Math.max(78,text.length*6.1+12),x=Math.max(width/2+2,Math.min(798-width/2,d.x)),y=firstY+i*15;
+        el("rect",{x:x-width/2,y:y-11,width,height:14,rx:4,fill:pnl,stroke:i===0?"#07867d":sub2,"stroke-width":0.8,style:"pointer-events:none"},g);
+        const address=el("text",{x,y,"text-anchor":"middle","font-size":10,"font-weight":600,fill:i===0?txt:color,style:"pointer-events:none"},g);
+        address.textContent=text;
+      });
+    }
     g.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
       down(d, e);
