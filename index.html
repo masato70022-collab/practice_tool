@@ -41,6 +41,13 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 .pl{display:flex;background:#0b1117;border-radius:0 0 6px 6px;padding:0 6px 6px;color:#7ee0a0;font:12px ui-monospace,Menlo,Consolas,monospace}
 .pl span{white-space:nowrap;padding-top:4px}.pl input{background:#0b1117;color:#d6e2ee;border:0;font:inherit;flex:1;min-width:0;outline:0}
 .con{display:flex;flex-direction:column;box-sizing:border-box}.con .terminal-log{flex:0 0 auto;margin-top:auto;white-space:inherit;min-width:0}
+/* WA configuration: only user-defined values, with matching definition/reference colors. */
+.con .cfg-ike-proposal{color:#ff8d91}
+.con .cfg-ike-policy{color:#86e6a6}
+.con .cfg-ipsec-proposal{color:#ffd178}
+.con .cfg-ipsec-policy{color:#7dd3fc}
+.con .cfg-ipsec-profile{color:#c4b5fd}
+.con .cfg-psk{color:#ff8d91}
 .con.pc-cmd,.pl.pc-cmd,.pl.pc-cmd input{background:#000;color:#ddd;font-family:Consolas,"Courier New",monospace}.con.pc-cmd{white-space:pre;overflow:auto}.pl.pc-cmd input{caret-color:#fff}.hint{font-size:12px;color:var(--sub);margin-top:6px}
 .qk{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.qk button{padding:8px 14px;font-size:14px;min-height:44px;min-width:44px}
 .wrap>div{min-width:0}.zoomb{display:none}button{touch-action:manipulation}
@@ -2519,12 +2526,48 @@ function tab(d,ci){
   }
   ci.value = [...done, c].join(" ") + (cs.length === 1 ? " " : "");
 }
+// Configuration display only: never alter stored console text or command handling.
+function configValueParts(line, section) {
+  const def=/^((?:ike|ipsec) (?:proposal|policy|profile) )([^\s]+)$/.exec(line);
+  if(def){
+    const kind=def[1].trim().replace(/ /g,"-");
+    if(["ike-proposal","ike-policy","ipsec-proposal","ipsec-policy","ipsec-profile"].includes(kind))
+      return {prefix:def[1],value:def[2],kind,section:kind};
+  }
+  const ref=/^( (?:proposal|ike policy|ipsec policy|ipsec map|pre-shared-key plain) )([^\s]+)$/.exec(line);
+  if(ref){
+    const key=ref[1].trim();
+    const kind=key==="proposal"?(section==="ike-policy"?"ike-proposal":section==="ipsec-policy"?"ipsec-proposal":null)
+      :key==="ike policy"?"ike-policy":key==="ipsec policy"?"ipsec-policy"
+      :key==="ipsec map"?"ipsec-profile":key==="pre-shared-key plain"?"psk":null;
+    if(kind)return {prefix:ref[1],value:ref[2],kind,section};
+  }
+  return {section:line.charAt(0)===" "?section:null};
+}
+function renderTerminalConfig(log, text) {
+  const frag=document.createDocumentFragment();
+  let section=null;
+  text.split("\n").forEach((line,i)=>{
+    if(i)frag.appendChild(document.createTextNode("\n"));
+    const part=configValueParts(line,section);
+    section=part.section;
+    if(!part.kind){frag.appendChild(document.createTextNode(line));return;}
+    frag.appendChild(document.createTextNode(part.prefix));
+    const value=document.createElement("span");
+    value.className="cfg-"+part.kind;
+    value.textContent=part.value;
+    frag.appendChild(value);
+  });
+  log.textContent="";
+  log.appendChild(frag);
+}
 function out(d) {
   const c = $("con");
   if (!c) return;
   const log = $("terminalLog");
   if (!log) return;
-  log.textContent = d.out.join("\n");
+  const terminalText=d.out.join("\n");
+  if(d.wa)renderTerminalConfig(log,terminalText);else log.textContent=terminalText;
   c.scrollTop = c.scrollHeight;
   $("pr").textContent = d.t === "pc" ? pcPrompt(d) : prompt(d);
 }
