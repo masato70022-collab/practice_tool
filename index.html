@@ -256,6 +256,8 @@ function l2s(D, f, active=false) {
   let ips=0;
   if(pD||pB||protectedIntent(D,f.tdst)||protectedIntent(B2,src)){
     if(!pD||!pB)return {err:"L2TP/IPsec: selector or IPsec configuration mismatch"};
+    const T=tables(),rd=route(D,f.tdst,T),rb=route(B2,src,T);
+    if(!rd?.ipsec||rd.oi!==pD.ifx||!rb?.ipsec||rb.oi!==pB.ifx)return {err:"L2TP/IPsec: matching /32 static route required"};
     const x=tunnel(D,pD,0,active);
     if(x.B!==B2||x.q.ifx!==pB.ifx)return {err:"L2TP/IPsec: "+(x.err||"peer mismatch")};
     ips=1;
@@ -372,6 +374,7 @@ function tables() {
       const L = N[r.id] = [], C = cn(r);
       C.forEach((c) => L.push({ n: c.n, b: c.b, t: "C", ad: 0, m: 0, oi: c.i }));
       if(routingOn(r))r.st.forEach((s) => {
+        if(s.ifx!=null){ L.push({n:s.n,b:s.b,t:"S",ad:1,m:0,oi:s.ifx,ipsec:true}); return; }
         const c = C.find((c2) => (I(s.nh) & MK(c2.b)) >>> 0 === c2.n);
         if (c) L.push({ n: s.n, b: s.b, t: "S", ad: 1, m: 0, nh: s.nh, oi: c.i });
       });
@@ -502,24 +505,25 @@ const ipsecDiag = (r, f) => {
   if (!ip) return "ipsec policy " + P.ipol + " \u304C\u672A\u5B9A\u7FA9";
   if (!ik) return "ike policy " + P.ike + " \u304C\u672A\u5B9A\u7FA9";
   if (!ik.mode) return "IKE policy \u306E mode \u304C\u672A\u8A2D\u5B9A";
-  if (!ik.lid || !ik.rid) return "IKE policy \u306E local-id / remote-id (WAN\u30A2\u30C9\u30EC\u30B9) \u304C\u672A\u8A2D\u5B9A";
+  if (!ik.lid || !ik.rid) return "IKE policy: local-id / remote-id required";
   if (!ik.psk) return "IKE policy \u306E pre-shared-key \u304C\u672A\u8A2D\u5B9A";
   if (!(r.ikeProp || {})[ik.prop]) return "IKE policy \u306E proposal \u304C\u672A\u8A2D\u5B9A/\u672A\u5B9A\u7FA9";
   if (!(r.ipsProp || {})[ip.prop]) return "ipsec policy \u306E proposal \u304C\u672A\u8A2D\u5B9A/\u672A\u5B9A\u7FA9";
-  if (!ip.lid || !ip.rid) return "ipsec policy \u306E local-id / remote-id (\u30EB\u30FC\u30D7\u30D0\u30C3\u30AF/32) \u304C\u672A\u8A2D\u5B9A";
+  if (!ip.lid) return "IPsec policy: local-id required";
   const a=r.ikeProp[ik.prop],b=r.ipsProp[ip.prop];
   if(!ENC.includes(a.enc)||!HM.includes(a.auth))return "IKE proposal incomplete";
-  if(b.proto!=="esp"||!ENC.includes(b.enc)||!HM.includes(b.auth))return "IPsec proposal incomplete";
-  if(P.peer!==ik.rid||!owns(r,ik.lid))return "IKE WAN ID mismatch";
-  if(!selOk(ip.lid)||!selOk(ip.rid)||!r.ifs.some(x=>x.lo&&ok(x)&&x.ip===ip.lid.split("/")[0]))return "IPsec local loopback selector mismatch";
+  if(b.proto!=="esp"||!ENC.includes(b.enc)||!ESP_AUTH.includes(b.auth))return "IPsec proposal incomplete";
+  const legacy=!!ip.rid&&ik.lid===r.ifs[20]?.ip&&ik.rid===P.peer;
+  if(!owns(r,ik.lid)||(!legacy&&ip.lid!==ik.lid+"/32"))return "IKE local loopback ID mismatch";
+  if(!selOk(ip.lid)||!selOk(ip.rid||ik.rid+"/32")||!r.ifs.some(x=>x.lo&&ok(x)&&x.ip===ip.lid.split("/")[0]))return "IPsec local loopback selector mismatch";
   return "";
 };
 function ipsecPeers(r) {
   const ps = [];
   r.ifs.forEach((f, i) => {
     if (!f || f.ipn == null || ipsecDiag(r, f)) return;
-    const P = r.ipsProf[f.map], ip = r.ipsPol[P.ipol], ik = r.ikePol[P.ike], q = pfx(ip.rid);
-    ps.push({ ip: P.peer, psk: ik.psk, mode: ik.mode, lid: ik.lid, rid: ik.rid, ikp: r.ikeProp[ik.prop], ipp: r.ipsProp[ip.prop], sl: ip.lid, sr: ip.rid, rekey:!!ip.rekey, ifx: i, prof: f.map, nets: q ? [{ n: NET(q[0], q[1]), b: B(q[1]) }] : [] });
+    const P = r.ipsProf[f.map], ip = r.ipsPol[P.ipol], ik = r.ikePol[P.ike], sr=ip.rid||ik.rid+"/32", q = pfx(sr);
+    ps.push({ ip: P.peer, psk: ik.psk, mode: ik.mode, lid: ik.lid, rid: ik.rid, ikp: r.ikeProp[ik.prop], ipp: r.ipsProp[ip.prop], sl: ip.lid, sr, rekey:!!ip.rekey, ifx: i, prof: f.map, nets: q ? [{ n: NET(q[0], q[1]), b: B(q[1]) }] : [] });
   });
   return ps;
 }
@@ -532,8 +536,8 @@ const peersOf = (r) => {
   return r.vpn.peers;
 };
 const selectorMatch=(sel,ip)=>{const q=pfx(sel);return !!q&&V(ip)&&NET(ip,q[1])===NET(q[0],q[1]);};
-function boundPolicies(r){return r.ifs.flatMap((f,i)=>{const P=f?.ipn!=null&&r.ipsProf?.[f.map],pol=P&&r.ipsPol?.[P.ipol];return pol?[{i,pol}]:[];});}
-const protectedIntent=(r,ip,src)=>boundPolicies(r).some(({pol})=>selectorMatch(pol.rid,ip)&&(!src||selectorMatch(pol.lid,src)));
+function boundPolicies(r){return r.ifs.flatMap((f,i)=>{const P=f?.ipn!=null&&r.ipsProf?.[f.map],pol=P&&r.ipsPol?.[P.ipol];return pol?[{i,pol,remote:pol.rid||(r.ikePol?.[P.ike]?.rid?r.ikePol[P.ike].rid+"/32":"")}]:[];});}
+const protectedIntent=(r,ip,src)=>r.st?.some(x=>x.ifx!=null&&x.n===I(ip)&&x.b===32)||boundPolicies(r).some(({pol,remote})=>selectorMatch(remote,ip)&&(!src||selectorMatch(pol.lid,src)));
 const vpnPeer=(r,ip,src)=>{const a=r.vpn?peersOf(r).filter(p=>selectorMatch(p.sr,ip)&&(!src||selectorMatch(p.sl,src))):[];return a.length===1?a[0]:undefined;};
 const ipsecSA=new Map();
 function pruneSA(){for(const [k,x] of ipsecSA)if(!x.ends.every(([d,i])=>devs.includes(d)&&d.ifs[i]?.up&&d.ifs[i]?.map))ipsecSA.delete(k);}
@@ -556,25 +560,26 @@ function saState(r,p,B,q,active){
 function tunnel(r, p, dep, active=false) {
   const B2 = devs.find((d) => d.vpn && owns(d, p.ip));
   if (!B2) return { err: "IKE\u5931\u6557: \u5BFE\u5411 " + p.ip + " \u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093" };
-  const candidates=peersOf(B2).filter(x=>x.ip===p.lid&&x.lid===p.rid&&x.rid===p.lid);
+  const wan=r.ifs[20]?.ip, peerWan=B2.ifs[20]?.ip;
+  const candidates=peersOf(B2).filter(x=>x.ip===wan&&x.lid===p.rid&&x.rid===p.lid);
   const matches=candidates.filter(x=>x.sl===p.sr&&x.sr===p.sl);
   if(candidates.length&&!matches.length)return {err:"IPsec selector mismatch"};
   if(matches.length>1)return {err:"Ambiguous IPsec peer"};
   const q=matches[0];
   if (!q) return { err: "IKE\u5931\u6557: \u5BFE\u5411\u5074\u306EIPsec\u30A4\u30F3\u30BF\u30FC\u30D5\u30A7\u30FC\u30B9\u304C\u7121\u52B9\u3067\u3059 (shutdown / ipsec map\u30FBprofile\u30FBpolicy \u304C\u672A\u8A2D\u5B9A)" };
-  if (!owns(r, p.lid)) return { err: "IKE\u5931\u6557: IKE policy \u306E local-id " + p.lid + " \u304C\u81EA\u6A5F\u306EWAN\u30A2\u30C9\u30EC\u30B9\u3067\u306F\u3042\u308A\u307E\u305B\u3093" };
+  if (!owns(r,p.lid)||!V(wan)||!V(peerWan)) return {err:"IKE local ID or WAN address invalid"};
   if (q.psk !== p.psk) return { err: "IKE\u5931\u6557: \u4E8B\u524D\u5171\u6709\u9375\u304C\u4E0D\u4E00\u81F4" };
   if (p.mode !== q.mode) return { err: "IKE\u5931\u6557: mode \u304C\u4E0D\u4E00\u81F4 (aggressive / main)" };
-  if (p.lid !== q.rid || p.rid !== q.lid) return { err: "IKE\u5931\u6557: IKE policy \u306E local-id / remote-id (WAN\u30A2\u30C9\u30EC\u30B9) \u304C\u5BFE\u5411\u3068\u5BFE\u5FDC\u3057\u3066\u3044\u307E\u305B\u3093" };
+  if (p.lid !== q.rid || p.rid !== q.lid) return {err:"IKE local-id / remote-id mismatch"};
   if (p.ikp.enc !== q.ikp.enc || p.ikp.auth !== q.ikp.auth) return { err: "IKE\u5931\u6557: IKE\u30D7\u30ED\u30DD\u30FC\u30B6\u30EB(\u6697\u53F7/\u8A8D\u8A3C)\u304C\u4E0D\u4E00\u81F4" };
   if (p.ipp.proto !== q.ipp.proto || p.ipp.enc !== q.ipp.enc || p.ipp.auth !== q.ipp.auth) return { err: "IPsec\u5931\u6557: IPsec\u30D7\u30ED\u30DD\u30FC\u30B6\u30EB(\u6697\u53F7/\u8A8D\u8A3C)\u304C\u4E0D\u4E00\u81F4" };
   if (p.sl !== q.sr || p.sr !== q.sl) return { err: "IPsec\u5931\u6557: ipsec policy \u306E local-id / remote-id (\u30EB\u30FC\u30D7\u30D0\u30C3\u30AF/32) \u304C\u5BFE\u5411\u3068\u5BFE\u5FDC\u3057\u3066\u3044\u307E\u305B\u3093" };
   if (dep > 1) return { err: "VPN\u518D\u5E30\u8D85\u904E" };
-  const u = fwd(r, p.ip, p.lid, dep + 1, true);
+  const u = fwd(r, p.ip, wan, dep + 1, true);
   if (!u.ok) return { err: "IKE\u5931\u6557: \u5BFE\u5411\u306B\u5230\u9054\u3067\u304D\u307E\u305B\u3093 (" + u.err + ")" };
-  const w = fwd(B2, q.ip, q.lid, dep + 1, true);
+  const w = fwd(B2, q.ip, peerWan, dep + 1, true);
   if (!w.ok) return { err: "IKE\u5931\u6557: \u5BFE\u5411\u304B\u3089\u306E\u623B\u308A\u304C\u5230\u9054\u3067\u304D\u307E\u305B\u3093 (" + w.err + ")" };
-  if(u.egress!==p.lid||w.egress!==q.lid)return {err:"IKE WAN egress mismatch"};
+  if(u.egress!==wan||w.egress!==peerWan)return {err:"IKE WAN egress mismatch"};
   const sa=saState(r,p,B2,q,active);if(sa.err)return sa;
   return { B: B2, u, q, ...sa };
 }
@@ -594,9 +599,11 @@ function fwd(s, dip, sip, dep = 0, underlay=false,active=true) {
       oi = 0;
       nh = NET(dip, f.mask) === NET(f.ip, f.mask) ? dip : cur2.gw;
       if (!V(nh)) return { err: cur2.name + ": GW\u672A\u8A2D\u5B9A", path, hops };
-    } else if (!underlay && cur2.vpn && (vpnPeer(cur2,dip,sip)||protectedIntent(cur2,dip,sip)) && (!route(cur2,dip,T)||route(cur2,dip,T).b<32)) {
-      const p = vpnPeer(cur2, dip,sip);
-      if(!p)return {err:"IPsec configuration invalid or ambiguous",path,hops};
+    } else if (!underlay && cur2.vpn && (route(cur2,dip,T)?.ipsec||protectedIntent(cur2,dip,sip))) {
+      const rt=route(cur2,dip,T);
+      if(!rt?.ipsec)return {err:"IPsec /32 static route required",path,hops};
+      const p=peersOf(cur2).find(x=>x.ifx===rt.oi&&selectorMatch(x.sr,dip)&&(!sip||selectorMatch(x.sl,sip)));
+      if(!p)return {err:"IPsec route or configuration mismatch",path,hops};
       const t = tunnel(cur2, p, dep,active);
       if (t.err) return { err: cur2.name + ": " + t.err, path, hops };
       sip = sip || p.sl.split("/")[0];
@@ -608,6 +615,7 @@ function fwd(s, dip, sip, dep = 0, underlay=false,active=true) {
     } else {
       const e2 = route(cur2, dip, T);
       if (!e2) return { err: cur2.name + ": Destination net unreachable", path, hops };
+      if(e2.ipsec)return {err:"IPsec underlay route must use WAN",path,hops};
       oi = e2.oi;
       nh = e2.t === "C" ? dip : e2.nh;
     }
@@ -714,6 +722,7 @@ cmd("p", "exit", (r) => {
 cmd("p", "configure terminal", (r) => {
   r.mode = "c";
 });
+cmd("p","configure",(r)=>{if(!r.wa)return "% Incomplete command";r.mode="c";});
 function saveStartup(r){
  const copy=JSON.parse(JSON.stringify(r));
  for(const k of ["startup","pendingConfirm","out","hist","hi","mode","ix","_sv","_sp"])delete copy[k];
@@ -759,7 +768,7 @@ cmd("up", "traceroute *", (r, a) => trace(r, a[0]));
 cmd("up", "show ip route", (r) => {
   const T = tables()[r.id];
   say(r, "Codes: C - connected, S - static, R - RIP, O - OSPF, E2 - external type 2, * - default");
-  [...T].sort((a, b) => a.n - b.n || a.b - b.b).forEach((e) => say(r, e.t.padEnd(4) + (e.b ? " " : "*") + " " + S(e.n) + "/" + e.b + (e.t === "C" ? " is directly connected, " + IF[e.oi] : ` [${e.ad}/${e.m}] via ${e.nh}, ${IF[e.oi]}`)));
+  [...T].sort((a, b) => a.n - b.n || a.b - b.b).forEach((e) => say(r, e.t.padEnd(4) + (e.b ? " " : "*") + " " + S(e.n) + "/" + e.b + (e.t === "C" || e.ipsec ? " is directly connected, " + IF[e.oi] : ` [${e.ad}/${e.m}] via ${e.nh}, ${IF[e.oi]}`)));
   if (!T.length) say(r, "(\u7D4C\u8DEF\u306A\u3057)");
 });
 cmd("up", "show ip interface brief", (r) => {
@@ -808,6 +817,7 @@ cmd("up", "show running-config", (r) => {
     if (f.tun) {
       Object.entries(f.tagVlans||{}).forEach(([n,id])=>say(r," vlan-type tagged VLAN"+n+" tag-id "+id));
       if (f.enc) say(r, " l2tp encapsulation " + f.enc);
+      if(f.timeout!=null)say(r," timeout "+f.timeout);
       if (f.tsrcIx != null) say(r, " l2tp source " + IF[f.tsrcIx]);
       else if (f.tsrc) say(r, " l2tp source " + f.tsrc);
       if (f.tdst) say(r, " l2tp peer " + f.tdst);
@@ -839,7 +849,7 @@ cmd("up", "show running-config", (r) => {
   });
   order.filter(isVlan).forEach(printInterface);
   if (r.st.length) g();
-  r.st.forEach((s) => say(r, r.wa ? s.b ? `ip route ${S(s.n)}/${s.b} ${s.nh}` : `ip route default ${s.nh}` : `ip route ${S(s.n)} ${S(MK(s.b))} ${s.nh}`));
+  r.st.forEach((s) => say(r, r.wa ? s.b ? `ip route ${S(s.n)}/${s.b} ${s.ifx!=null?IF[s.ifx]:s.nh}` : `ip route default ${s.nh}` : `ip route ${S(s.n)} ${S(MK(s.b))} ${s.nh}`));
   if (r.rip) {
     g();
     say(r, "router rip");
@@ -1007,6 +1017,14 @@ cmd("i", "ip address *", (r, a) => {
 cmd("c", "ip route * *", (r, a) => {
   if (!r.wa) return "% Incomplete command";
   if (a[0] === "default") return sub(r, ["ip", "route", "0.0.0.0", "0.0.0.0", a[1]]);
+  const ix=/^ipsec([0-3])$/i.exec(a[1]);
+  if(ix){
+    const p=pfx(a[0]);
+    if(!p||B(p[1])!==32)return "% IPsec route requires destination /32";
+    const n=I(p[0]),ifx=70+Number(ix[1]);
+    r.st=r.st.filter(x=>!(x.n===n&&x.b===32));
+    r.st.push({n,b:32,ifx});return;
+  }
   const p = pfx(a[0]);
   if (!p) return "% Invalid (\u4F8B ip route 192.168.20.0/24 192.168.1.2)";
   sub(r, ["ip", "route", ...p, a[1]]);
@@ -1023,6 +1041,8 @@ cmd("c", "no ip route * *", (r, a) => {
   }
   const p = pfx(a[0]);
   if (!r.wa || !p) return "% Invalid";
+  const ix=/^ipsec([0-3])$/i.exec(a[1]);
+  if(ix){r.st=r.st.filter(x=>!(x.n===NET(p[0],p[1])&&x.b===B(p[1])&&x.ifx===70+Number(ix[1])));return;}
   sub(r, ["no", "ip", "route", ...p, a[1]]);
 });
 cmd("c", "no ip route default", (r) => {
@@ -1123,6 +1143,8 @@ const tnl = (r, k, a) => {
   cmd("i", w + " key *", (r, a) => tnl(r, "key", a));
 });
 cmd("i", "l2tp peer *", (r, a) => tnl(r, "destination", a));
+cmd("i","timeout *",(r,a)=>{if(!cf(r).tun)return "% L2TP interface only";if(!/^\d+$/.test(a[0])||+a[0]<1)return "% Invalid timeout";cf(r).timeout=+a[0];});
+cmd("i","no timeout",(r)=>{if(!cf(r).tun)return "% L2TP interface only";delete cf(r).timeout;});
 cmd("i", "no l2tp source", (r) => {
   const f = cf(r);
   delete f.tsrc;
@@ -1400,7 +1422,7 @@ cmd("c", "interface vlan *", (r, a) => {
 cmd("c", "no interface vlan *", (r, a) => {
   return removeVirtual(r,"vlan",+a[0]);
 });
-const HM = ["hmac-sha1", "hmac-sha2-256", "hmac-sha2-384", "hmac-sha2-512", "hmac-md5"], ENC = ["aes128-cbc", "aes192-cbc", "aes256-cbc", "3des-cbc", "des-cbc"], mkObj = (r, k, n, init, m) => {
+const HM = ["hmac-sha1", "hmac-sha2-256", "hmac-sha2-384", "hmac-sha2-512", "hmac-md5"], ESP_AUTH = [...HM,"hmac-sha1-96"], ENC = ["aes128-cbc", "aes192-cbc", "aes256-cbc", "3des-cbc", "des-cbc"], mkObj = (r, k, n, init, m) => {
   if (!r.wa) return "% IPsec\u306FVPN\u30B7\u30EA\u30FC\u30BA\u306E\u307F";
   if (!/^[A-Za-z0-9_\-]+$/.test(n)) return "% \u540D\u524D\u306F\u82F1\u6570\u5B57\u3068 _ - \u306E\u307F";
   r[k] = r[k] || {};
@@ -1436,11 +1458,11 @@ cmd("b", "mode *", (r, a) => {
   cur(r, "ikePol").mode = a[0];
 });
 cmd("b", "local-id address *", (r, a) => {
-  if (!V(a[0])) return "% Invalid address (\u81EA\u5206\u306EWAN\u306E\u30A2\u30C9\u30EC\u30B9)";
+  if (!V(a[0])) return "% Invalid local loopback ID";
   cur(r, "ikePol").lid = a[0];
 });
 cmd("b", "remote-id address *", (r, a) => {
-  if (!V(a[0])) return "% Invalid address (\u5BFE\u5411\u306EWAN\u306E\u30A2\u30C9\u30EC\u30B9)";
+  if (!V(a[0])) return "% Invalid remote loopback ID";
   cur(r, "ikePol").rid = a[0];
 });
 cmd("be", "proposal *", (r, a) => {
@@ -1453,7 +1475,7 @@ cmd("b", "pre-shared-key plain *", (r, a) => {
 });
 cmd("d", "protocol esp enc-algo * auth-algo *", (r, a) => {
   if (!ENC.includes(a[0])) return "% enc-algo \u5BFE\u5FDC: " + ENC.join(" / ");
-  if (!HM.includes(a[1])) return "% auth-algo \u5BFE\u5FDC: " + HM.join(" / ");
+  if (!ESP_AUTH.includes(a[1])) return "% auth-algo: " + ESP_AUTH.join(" / ");
   const x = cur(r, "ipsProp");
   x.proto = "esp";
   x.enc = a[0];
@@ -1467,6 +1489,7 @@ cmd("e", "remote-id *", (r, a) => {
   if (!selOk(a[0])) return "% Invalid (\u5BFE\u5411\u306E\u30EB\u30FC\u30D7\u30D0\u30C3\u30AF\u30A2\u30C9\u30EC\u30B9/32 \u4F8B: remote-id 172.16.24.2/32)";
   cur(r, "ipsPol").rid = a[0];
 });
+cmd("e","no remote-id",(r)=>{delete cur(r,"ipsPol").rid;});
 cmd("e", "no rekey enable", (r) => {
   cur(r, "ipsPol").rekey = 0;
 });
@@ -1515,6 +1538,8 @@ cmd("up", "show vpn", (r) => {
       return;
     }
     const t = tunnel(r, P, 0);
+    const rt=route(r,P.sr.split("/")[0],tables());
+    if(!rt?.ipsec||rt.oi!==i)say(r,"  WARNING: matching /32 static route required");
     say(r, IF[i] + "  profile " + f.map + "  peer(WAN) " + P.ip + "  IKE/IPsec: " + (t.err ? "DOWN (" + t.err + ")" : (t.pending?"READY (traffic required)":"UP (" + P.mode + " / ESP)")));
     say(r, "  selector local " + P.sl + "  remote " + P.sr);
     if(!t.err&&!t.pending)say(r,"  IKE SA "+t.ikeRemaining+" sec; IPsec SA "+t.remaining+" sec; rekey "+(P.rekey?"enabled":"disabled"));
@@ -2399,7 +2424,7 @@ function completionChoices(d, v) {
     "encryption-algorithm": () => ENC,
     "authentication-algorithm": () => HM,
     "protocol esp enc-algo": () => ENC,
-    "protocol esp enc-algo * auth-algo": () => HM,
+    "protocol esp enc-algo * auth-algo": () => ESP_AUTH,
     "ip tcp adjust-mss": () => ["auto"],
     "ip address": () => d.mode === "i" && d.ifs[d.ctx]?.ipn != null ? ["unnumbered"] : [],
     "peer": () => ips(0),
@@ -2646,7 +2671,7 @@ function randNet() {
       r = `ip route default ${N.nb[0].ip};`;
       const o = was.find((x) => x !== N);
       const lb = (x) => `172.16.24.${x.i - n + 1}`;
-      r += vt === "ipsec" ? `int loopback0.0;ip address ${lb(N)}/32;exit;` + ipsecCfg(N.myIp, o.myIp, lb(N), lb(o)) + `int l2tp0;l2tp source loopback0.0;l2tp peer ${lb(o)};l2tp encapsulation l2tpv3;bridge ieee 1;exit;led vpn l2tp;` : `int l2tp0;l2tp source GigaEthernet0.0;l2tp peer ${o.myIp};l2tp encapsulation l2tpv3;bridge ieee 1;exit;led vpn l2tp;`;
+      r += vt === "ipsec" ? `int loopback0.0;ip address ${lb(N)}/32;exit;` + ipsecCfg(N.myIp, o.myIp, lb(N), lb(o)) + `int l2tp0;l2tp source loopback0.0;l2tp peer ${lb(o)};l2tp encapsulation l2tpv3;timeout 60;bridge ieee 1;exit;led vpn l2tp;` : `int l2tp0;l2tp source GigaEthernet0.0;l2tp peer ${o.myIp};l2tp encapsulation l2tpv3;bridge ieee 1;exit;led vpn l2tp;`;
       if(tagged)r=r.replace("bridge ieee 1;exit;led vpn l2tp;","vlan-type tagged VLAN11 tag-id 10;vlan-type tagged VLAN12 tag-id 20;no shut;exit;led vpn l2tp;");
       if(vt==="ipsec")r=r.replace("led vpn l2tp;","led vpn ipsec;");
     } else if (proto === "static") {
@@ -2732,7 +2757,7 @@ function sampleL2tp() {
   $("msg").textContent = "L2TPv3\u30B5\u30F3\u30D7\u30EB: PC1\u3068PC2\u306F\u540C\u3058192.168.10.0/24\u3002bridge ieee + L2TPv3(source/peer\u306FWAN: 192.168.101.2 \u21D4 192.168.102.2)\u3067LAN\u304C\u5EF6\u4F38\u3055\u308C\u307E\u3059\u3002PC1\u304B\u3089 192.168.10.11 \u306BPing\u3002VPN1\u3067 show l2tp / show bridge\u3002";
 }
 function ipsecCfg(wan, peerWan, lo, peerLo, psk) {
-  return `ike proposal WEB_IKE_Proposal_IPsec0;encryption-algorithm aes256-cbc;authentication-algorithm hmac-sha2-256;lifetime 300;exit;ike policy WEB_IKE_Policy_IPsec0;mode aggressive;local-id address ${wan};remote-id address ${peerWan};proposal WEB_IKE_Proposal_IPsec0;pre-shared-key plain ${psk || "3sig"};exit;ipsec proposal WEB_IPsec_Proposal_IPsec0;protocol esp enc-algo aes256-cbc auth-algo hmac-sha2-256;lifetime 300;exit;ipsec policy WEB_IPsec_Policy_IPsec0;proposal WEB_IPsec_Proposal_IPsec0;local-id ${lo}/32;remote-id ${peerLo}/32;no rekey enable;exit;ipsec profile WEB_IPsec_Profile_IPsec0;mode tunnel;ipsec policy WEB_IPsec_Policy_IPsec0;ike policy WEB_IKE_Policy_IPsec0;peer ${peerWan};exit;interface IPsec0;ip address unnumbered;ip tcp adjust-mss auto;ipsec map WEB_IPsec_Profile_IPsec0;no shutdown;exit;`;
+  return `ike proposal WEB_IKE_Proposal_IPsec0;encryption-algorithm aes256-cbc;authentication-algorithm hmac-sha1;lifetime 300;exit;ike policy WEB_IKE_Policy_IPsec0;mode aggressive;local-id address ${lo};remote-id address ${peerLo};proposal WEB_IKE_Proposal_IPsec0;pre-shared-key plain ${psk || "3sig"};exit;ipsec proposal WEB_IPsec_Proposal_IPsec0;protocol esp enc-algo aes256-cbc auth-algo hmac-sha1-96;lifetime 300;exit;ipsec policy WEB_IPsec_Policy_IPsec0;proposal WEB_IPsec_Proposal_IPsec0;local-id ${lo}/32;no rekey enable;exit;ipsec profile WEB_IPsec_Profile_IPsec0;mode tunnel;ipsec policy WEB_IPsec_Policy_IPsec0;ike policy WEB_IKE_Policy_IPsec0;peer ${peerWan};exit;interface IPsec0;ip address unnumbered;ip tcp adjust-mss auto;ipsec map WEB_IPsec_Profile_IPsec0;no shutdown;exit;ip route ${peerLo}/32 IPsec0;`;
 }
 
 
@@ -2799,8 +2824,8 @@ function sampleSou() {
   sc(r1,"en;conf t;"+ia(0,"192.168.101.1")+ia(1,"192.168.102.1")+"router rip;version 2;no auto-summary;network 192.168.102.0;redistribute connected;end");
   sc(r2,"en;conf t;"+ia(0,"192.168.102.2")+ia(1,"192.168.103.1")+"router rip;version 2;no auto-summary;network 192.168.102.0;redistribute ospf 1 metric 1;exit;router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute rip subnets;end");
   sc(sw,"en;conf t;ip routing;int g0/0;no switchport;ip address 192.168.103.2 255.255.255.252;no shut;int g0/1;no switchport;ip address 192.168.104.1 255.255.255.252;no shut;int g0/2;no switchport;ip address 192.168.105.1 255.255.255.252;no shut;router ospf 1;network 192.168.103.0 0.0.0.3 area 0;redistribute connected subnets;end");
-  const wan=(ip,gw,lo)=>`en;conf t;int GigaEthernet0.0;ip address ${ip}/30;no shut;ip route default ${gw};int loopback0.0;ip address ${lo}/32;exit;bridge ieee enable;bridge irb enable;`;
-  const l2=(n,peer,group)=>`int VLAN${group};no ip address;bridge ieee ${group+1};no shut;exit;int VLAN${group+10};no ip address;bridge ieee ${group+1};no shut;exit;int l2tp${n};vlan-type tagged VLAN${group+10} tag-id ${group*10};l2tp source loopback0.0;l2tp peer ${peer};l2tp encapsulation l2tpv3;no shut;exit;`;
+  const wan=(ip,gw,lo)=>`en;conf t;int GigaEthernet0.0;ip address ${ip}/30;ip tcp adjust-mss auto;no shut;ip route default ${gw};int loopback0.0;ip address ${lo}/32;exit;bridge ieee enable;bridge irb enable;`;
+  const l2=(n,peer,group)=>`int VLAN${group};no ip address;bridge ieee ${group+1};no shut;exit;int VLAN${group+10};no ip address;bridge ieee ${group+1};no shut;exit;int l2tp${n};vlan-type tagged VLAN${group+10} tag-id ${group*10};l2tp source loopback0.0;l2tp peer ${peer};l2tp encapsulation l2tpv3;timeout 60;no shut;exit;`;
   const ip2=(...args)=>ipsecCfg(...args).replace(/IPsec0/g,"IPsec1");
   sc(a,wan("192.168.101.2","192.168.101.1","172.16.24.1")+ipsecCfg("192.168.101.2","192.168.104.2","172.16.24.1","172.16.24.2")+ip2("192.168.101.2","192.168.105.2","172.16.24.1","172.16.24.3")+l2(0,"172.16.24.2",1)+l2(1,"172.16.24.3",2)+"led vpn ipsec;end");
   sc(b,wan("192.168.104.2","192.168.104.1","172.16.24.2")+ipsecCfg("192.168.104.2","192.168.101.2","172.16.24.2","172.16.24.1")+l2(0,"172.16.24.1",1)+"led vpn ipsec;end");
@@ -2827,7 +2852,7 @@ function sampleVpn() {
   b.name = "VPN2";
   n.name = "Internet";
   [[p1, a], [p2, b], [a, n], [n, b]].forEach(([x, y]) => mkLink(x.id, y.id));
-  const ia = (i, ip) => `int g0/${i};ip address ${ip} 255.255.255.252;no shut;`, wan = (ip) => `int GigaEthernet0.0;ip address ${ip}/30;no shut;`, br = "bridge ieee enable;bridge irb enable;int GigaEthernet1.0;bridge ieee 1;no shut;exit;", l2 = (lo, pl) => `int loopback0.0;ip address ${lo}/32;exit;int l2tp0;l2tp source loopback0.0;l2tp peer ${pl};l2tp encapsulation l2tpv3;bridge ieee 1;exit;led vpn ipsec;`;
+  const ia = (i, ip) => `int g0/${i};ip address ${ip} 255.255.255.252;no shut;`, wan = (ip) => `int GigaEthernet0.0;ip address ${ip}/30;no shut;`, br = "bridge ieee enable;bridge irb enable;int GigaEthernet1.0;bridge ieee 1;no shut;exit;", l2 = (lo, pl) => `int loopback0.0;ip address ${lo}/32;exit;int l2tp0;l2tp source loopback0.0;l2tp peer ${pl};l2tp encapsulation l2tpv3;timeout 60;bridge ieee 1;exit;led vpn ipsec;`;
   sc(a, "en;conf t;" + wan("192.168.101.2") + "ip route default 192.168.101.1;" + br + ipsecCfg("192.168.101.2", "192.168.102.2", "172.16.24.1", "172.16.24.2") + l2("172.16.24.1", "172.16.24.2") + "end");
   sc(b, "en;conf t;" + wan("192.168.102.2") + "ip route default 192.168.102.1;" + br + ipsecCfg("192.168.102.2", "192.168.101.2", "172.16.24.2", "172.16.24.1") + l2("172.16.24.2", "172.16.24.1") + "end");
   sc(n, "en;conf t;" + ia(0, "192.168.101.1") + ia(1, "192.168.102.1") + "end");
