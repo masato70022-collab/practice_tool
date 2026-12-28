@@ -110,6 +110,23 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 :root[data-layout="mobile"] .qk button{min-height:40px}
 :root[data-layout="mobile"] #mobileAssist label{display:flex;align-items:center;gap:6px;font-size:12px}
 :root[data-layout="mobile"] #mobileAssist input{width:auto}
+/* Device help: the info button is separate from the placement button. */
+.device-tool-group{display:inline-flex;align-items:stretch;flex:none;max-width:100%}
+.device-tool-group>button:first-child{border-radius:6px 0 0 6px;white-space:nowrap}
+.device-tool-group>.device-info{display:inline-flex;align-items:center;justify-content:center;width:38px;min-width:38px;padding:0;border-left:0;border-radius:0 6px 6px 0;color:var(--acc);font-weight:700}
+.device-info>span{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border:1.5px solid currentColor;border-radius:50%;font-size:13px;line-height:1}
+.device-info:hover,.device-info:focus-visible{background:var(--bg)}
+#deviceHelp[hidden]{display:none}
+#deviceHelp{position:fixed;inset:0;z-index:10010;background:rgba(0,0,0,.48);display:flex;align-items:center;justify-content:center;padding:16px;overscroll-behavior:contain}
+.device-help-dialog{width:100%;max-width:420px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.3);padding:18px;overscroll-behavior:contain}
+.device-help-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.device-help-head h2{font-size:19px;line-height:1.3;margin:0;overflow-wrap:anywhere}
+.device-help-head button{flex:none;min-width:44px;min-height:44px;padding:4px 10px;color:var(--sub);font-size:18px}
+.device-help-role{margin:14px 0 18px;font-size:14px;line-height:1.65}
+.device-help-dialog h3{font-size:13px;margin:0 0 6px;color:var(--sub)}
+.device-help-dialog ul{margin:0;padding-left:20px;font-size:14px;line-height:1.65}
+.device-help-dialog li+li{margin-top:5px}
+@media(max-width:900px){.device-tool-group>button{min-height:40px}.device-tool-group>.device-info{width:40px;min-width:40px}}
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
@@ -118,6 +135,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 <div id="linkDetail" hidden style="border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:12px;position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;box-shadow:0 6px 24px rgba(0,0,0,.35);margin:0;font-size:14px;"></div><div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで機器と接続ポートを順に選択します。</div></div>
 <div class="box" id="pn">機器をクリックして選択</div></div>
 
+<div id="deviceHelp" hidden><section class="device-help-dialog" role="dialog" aria-modal="true" aria-labelledby="deviceHelpTitle" aria-describedby="deviceHelpRole"><div class="device-help-head"><h2 id="deviceHelpTitle"></h2><button type="button" id="deviceHelpClose" aria-label="閉じる">×</button></div><p class="device-help-role" id="deviceHelpRole"></p><h3>主な機能</h3><ul id="deviceHelpFunctions"></ul></section></div>
 <nav id="mobileNav" aria-label="画面切替"><button data-tab="net">構成図</button><button data-tab="cli">設定</button></nav>
 <script>
 /* オフライン対応: 初回に開いたあと、ホーム画面のアイコンから圏外でも起動できます */
@@ -1817,6 +1835,39 @@ const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v
 const tb = $("tools");
 let activeSample=null;
 function selectSample(key){activeSample=key;tb.querySelectorAll("button[data-sample]").forEach(b=>{const on=b.dataset.sample===key;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});}
+const deviceHelpContent={
+  pc:{title:"PC（端末）",role:"ネットワークを利用し、他の端末や機器と通信を行う端末です。",features:["IPアドレス・サブネットマスクの設定","デフォルトゲートウェイの設定","Ping・Tracertによる疎通・経路確認"]},
+  sw:{title:"L2スイッチ",role:"MACアドレスを基にEthernetフレームを転送し、同一ネットワーク内の機器を接続する装置です。",features:["Ethernetフレームの転送","VLANによるネットワークの分割","アクセスポート・トランクポートの設定"]},
+  l3:{title:"L3スイッチ",role:"L2スイッチの機能に加え、異なるIPネットワーク間のルーティングを行う装置です。",features:["VLAN間ルーティング（SVI）","ルーテッドポートの設定（no switchport）","スタティックルーティング・RIP・OSPF"]},
+  rt:{title:"ルーター",role:"宛先IPアドレスを基に経路を選択し、異なるネットワーク間でパケットを中継する装置です。",features:["スタティックルーティング","RIP・OSPFによる動的ルーティング","異なるルーティングプロトコル間の再配送","ACLによる通信制御"]},
+  wa:{title:"モバイルルーター（VPN）",role:"離れた拠点をVPNで接続し、広域ネットワークを介した拠点間通信を行う装置です。",features:["IPsecによる暗号化通信","L2TPv3によるL2ネットワークの延伸","VLAN・BridgeによるL2接続","一対一・一対多のVPN接続","スタティックルーティング"]}
+};
+let deviceHelpTrigger=null;
+function openDeviceHelp(type,trigger){
+  const data=deviceHelpContent[type];
+  if(!data)return;
+  deviceHelpTrigger=trigger;
+  $("deviceHelpTitle").textContent=data.title;
+  $("deviceHelpRole").textContent=data.role;
+  const list=$("deviceHelpFunctions");
+  list.textContent="";
+  data.features.forEach(feature=>{const li=document.createElement("li");li.textContent=feature;list.appendChild(li);});
+  $("deviceHelp").hidden=false;
+  $("deviceHelpClose").focus();
+}
+function closeDeviceHelp(){
+  if($("deviceHelp").hidden)return;
+  $("deviceHelp").hidden=true;
+  const trigger=deviceHelpTrigger;deviceHelpTrigger=null;
+  if(trigger)trigger.focus();
+}
+$("deviceHelpClose").addEventListener("click",closeDeviceHelp);
+$("deviceHelp").addEventListener("click",e=>{if(e.target===$("deviceHelp"))closeDeviceHelp();});
+document.addEventListener("keydown",e=>{
+  if($("deviceHelp").hidden)return;
+  if(e.key==="Escape"){e.preventDefault();closeDeviceHelp();}
+  else if(e.key==="Tab"){e.preventDefault();$("deviceHelpClose").focus();}
+});
 const toolHeading=document.createElement("span");toolHeading.textContent="機器・操作ボタン";toolHeading.style.cssText="display:block;flex-basis:100%;width:100%;font-size:12px;color:var(--sub);line-height:1.4;margin:2px 0 0;";const topTools=document.createElement("div");topTools.style.cssText="display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;width:100%;flex-basis:100%";const deviceTools=document.createElement("div");deviceTools.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1 1 auto;min-width:0";deviceTools.appendChild(toolHeading);topTools.appendChild(deviceTools);tb.appendChild(topTools);
 [["sel", "\u9078\u629E"], ["del", "\u524A\u9664"], ["pc", "PC"], ["sw", "\u30B9\u30A4\u30C3\u30C1"], ["rt", "\u30EB\u30FC\u30BF\u30FC"], ["l3", "L3\u30B9\u30A4\u30C3\u30C1"], ["wa", "モバイルルーター"], ["link", "\u30B1\u30FC\u30D6\u30EB"], ["reset", "\u30EA\u30BB\u30C3\u30C8"]].forEach(([m, l]) => {
   const b = document.createElement("button");
@@ -1858,7 +1909,14 @@ const toolHeading=document.createElement("span");toolHeading.textContent="機器
     lf = null;
     draw();
   };
-  deviceTools.appendChild(b);
+  if(deviceHelpContent[m]){
+    const group=document.createElement("div");group.className="device-tool-group";
+    const info=document.createElement("button");info.type="button";info.className="device-info";
+    info.setAttribute("aria-label",deviceHelpContent[m].title+"の説明");info.setAttribute("aria-haspopup","dialog");info.title=deviceHelpContent[m].title+"の説明";
+    const glyph=document.createElement("span");glyph.textContent="i";glyph.setAttribute("aria-hidden","true");info.appendChild(glyph);
+    info.addEventListener("click",()=>openDeviceHelp(m,info));
+    group.appendChild(b);group.appendChild(info);deviceTools.appendChild(group);
+  }else deviceTools.appendChild(b);
 });
 {
   const br = document.createElement("div");
