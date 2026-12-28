@@ -136,6 +136,31 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 .device-help-dialog ul{margin:0;padding-left:20px;font-size:14px;line-height:1.65}
 .device-help-dialog li+li{margin-top:5px}
 @media(max-width:900px){.device-tool-group>button{min-height:40px}.device-tool-group>.device-info{width:40px;min-width:40px}}
+/* Original responsive LTE management UI. */
+.lte-ui{display:grid;gap:12px;color:var(--text);min-width:0}
+.lte-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.lte-head h2{margin:0;font-size:20px;line-height:1.25}
+.lte-head small{color:var(--sub)}
+.lte-state{border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;background:var(--bg);color:var(--sub);border:1px solid var(--line);white-space:nowrap}
+.lte-state.up{color:var(--ok);border-color:var(--ok)}
+.lte-status{font-size:12px;line-height:1.5;background:var(--bg);padding:8px 10px;border:1px solid var(--line);border-radius:7px;overflow-wrap:anywhere}
+.lte-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.lte-tabs button{padding:6px 3px;min-height:38px;font-size:12px;white-space:normal}
+.lte-form{display:grid;gap:10px}
+.lte-form section[hidden]{display:none}
+.lte-form section{display:grid;gap:8px}
+.lte-form h3{margin:5px 0 0;font-size:14px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.lte-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lte-fields label{margin:0;display:grid;gap:4px;font-size:12px;line-height:1.3;color:var(--sub);min-width:0}
+.lte-fields input,.lte-fields select{font-size:14px;min-width:0;width:100%;height:36px;padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text)}
+.lte-fields .check{display:flex;align-items:center;flex-direction:row;gap:6px;min-height:36px}
+.lte-fields .check input{width:18px;height:18px}
+.lte-form .lte-wide{grid-column:1/-1}
+.lte-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lte-actions button{min-height:40px;font-weight:600}
+.lte-save{background:var(--acc);border-color:var(--acc);color:white}
+.lte-note{font-size:11px;color:var(--sub);line-height:1.5}
+@media(max-width:380px){.lte-fields{grid-template-columns:1fr}.lte-tabs button{font-size:11px}}
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
@@ -185,6 +210,7 @@ for (let v = 0; v < 10; v++) {
 }
 IF[20] = "GigaEthernet0.0";
 IF[999] = "GigaEthernet1.0";
+IF[80]="LTE-LAN";
 IF[100]="VLAN0";
 for (let v = 0; v < 4; v++) IF[21 + v] = "LAN" + (v + 1);
 for (let v = 0; v < 4; v++) IF[70 + v] = "IPsec" + v;
@@ -192,6 +218,15 @@ let devs = [], links = [], nid = 1, mode = "sel", sel = null, lf = null, drag = 
 const get = (id) => devs.find((d) => d.id === id), ok = (f) => f.up && V(f.ip) && V(f.mask);
 function addDev(t, x, y) {
   const l3 = t === "l3", wa = t === "wa";
+  if(t==="lte"){
+    let n=1;while(devs.some(d=>d.t==="lte"&&d.lte.sim==="198.18."+Math.floor(n/254)+"."+(n%254+1)))n++;
+    const d={id:nid++,t:"lte",l3:false,wa:false,x,y,name:"LTE"+(devs.filter(d=>d.t==="lte").length+1),out:[],mode:"u",ifs:[],pl:[80],st:[],vl:{},acls:{},lte:{
+      sim:"198.18."+Math.floor(n/254)+"."+(n%254+1),vpnType:"IPsec",vpnEnabled:false,ipsecEnabled:false,iface:"LTE",tunnel:"ESP",gateway:"",localType:"Single Address",local:"",remoteType:"Single Address",remote:"",keyManagement:"IKE",
+      auth:"Pre-Shared",psk:"",pfs:false,dpd:0,rekey:"On",idType:"None",ikeMode:"Main",ikeEnc:"AES256",ikeAuth:"MD5",ikeDh:"768",ikeLife:60,espEnc:"AES256",espAuth:"MD5",espDh:"768",espLife:60,
+      routeEnabled:false,routeDest:"",routeMask:"255.255.255.255",routeIf:"LAN",routeGw:"",metric:1,policy:"ACCEPT",filterEnabled:false,filterIf:"LTE",filterAction:"ACCEPT",filterName:"",filterProto:"ANY",filterSrc:"",filterSrcMask:"255.255.255.255",filterDst:"",filterDstMask:"255.255.255.255",filterSport:"",filterDport:""
+    }};
+    d.ifs[80]={ip:"",mask:"255.255.255.252",up:1,acl:{}};devs.push(d);return d;
+  }
   if (l3 || wa) t = "rt";
   const c = devs.filter((e) => e.t === t && !!e.l3 === l3 && !!e.wa === wa).length + 1, d = { id: nid++, t, l3, wa, x, y, name: (wa ? "VPN" : l3 ? "L3SW" : { pc: "PC", sw: "SW", rt: "R" }[t]) + c, out: [], mode: "u", ifs: [] };
   if (t === "pc") {
@@ -230,7 +265,7 @@ function addDev(t, x, y) {
 const physicalPorts=d=>(d.pl||[0,1,2,3,4,5,6,7]).filter(i=>d.ifs[i]);
 const portFree=(d,i)=>physicalPorts(d).includes(i)&&!links.some(l=>l.a===d.id&&l.ia===i||l.b===d.id&&l.ib===i);
 const freeIf=(d,o)=>{
- const L=d.pl&&!(o&&o.t==="rt")?[...d.pl.slice(1),d.pl[0]]:physicalPorts(d);
+ const L=d.pl&&!(o&&(o.t==="rt"||o.t==="lte"))&&d.t!=="lte"?[...d.pl.slice(1),d.pl[0]]:physicalPorts(d);
  return L.find(i=>portFree(d,i))??null;
 };
 function mkLink(a,b,ia=freeIf(get(a),get(b)),ib=freeIf(get(b),get(a))){
@@ -304,7 +339,7 @@ function l2s(D, f, active=false) {
   } finally {
     tdep--;
   }
-  return !u.ok ? { err: "\u5BFE\u5411\u306B\u5230\u9054\u3067\u304D\u307E\u305B\u3093 (" + u.err + ")" } : !w.ok ? { err: "\u5BFE\u5411\u304B\u3089\u306E\u623B\u308A\u304C\u5230\u9054\u3067\u304D\u307E\u305B\u3093 (" + w.err + ")" } : { ok: 1, B: B2, bp, u, ips };
+  return !u.ok ? { err: "\u5BFE\u5411\u306B\u5230\u9054\u3067\u304D\u307E\u305B\u3093 (" + u.err + ")" } : !w.ok ? { err: "\u5BFE\u5411\u304B\u3089\u306E\u623B\u308A\u304C\u5230\u9054\u3067\u304D\u307E\u305B\u3093 (" + w.err + ")" } : { ok: 1, B: B2, bp, u, ips:ips||!!(u.lteEncrypted&&w.lteEncrypted) };
 }
 ;
 function routingOn(d){return !d.l3||d.routing!==false;}
@@ -358,7 +393,7 @@ function reach(d, i, active=false) {
       if (X.ifs[100 + w]&&portOn(X,100+w)) res.push({ d: X, i: 100 + w, path: pp });
       if(X.wa) X.ifs.forEach((g,j)=>{if(j>=100 && j<116 && g.bg && vlanOn(X,j-100) && 900+g.bg===w) res.push({d:X,i:j,path:pp});});
       X.ifs.forEach((g, p) => {
-        if (p < 100 && p !== xp && isL2(X, p) && waCarries(X,g,w)) send(X, p, w, pp);
+        if (p < 100 && p !== xp && !(f.portProtected&&g.portProtected) && isL2(X, p) && waCarries(X,g,w)) send(X, p, w, pp);
       });
     } else if (!tag && X !== d) res.push({ d: X, i: xp, path: [...path, x] });
   }
@@ -617,17 +652,63 @@ function tunnel(r, p, dep, active=false) {
   const sa=saState(r,p,B2,q,active);if(sa.err)return sa;
   return { B: B2, u, q, ...sa };
 }
+// LTE training model: the SIM addresses form a virtual carrier network, not physical cable ports.
+function lteLanTarget(d) {
+  const c=d.lte,f=d.ifs[80];
+  if(!c.routeEnabled||c.routeIf!=="LAN"||c.routeMask!=="255.255.255.255"||c.routeDest!==c.local||!V(c.routeGw)||!ok(f)||NET(f.ip,f.mask)!==NET(c.routeGw,f.mask))return null;
+  return reach(d,80).find(x=>x.d.wa&&ok(x.d.ifs[x.i])&&x.d.ifs[x.i].ip===c.routeGw&&x.d.ifs.some(f=>f.lo&&ok(f)&&f.ip===c.local&&B(f.mask)===32))||null;
+}
+function lteFilterAllows(d,src,dst){
+  const c=d.lte;if(c.policy!=="ACCEPT")return false;
+  if(!c.filterEnabled||c.filterIf!=="LTE")return true;
+  const match=(ip,a,m)=>!a||(V(a)&&V(m)&&NET(ip,m)===NET(a,m));
+  const hit=["ANY","ESP"].includes(c.filterProto)&&!c.filterSport&&!c.filterDport&&match(src,c.filterSrc,c.filterSrcMask)&&match(dst,c.filterDst,c.filterDstMask);
+  return !hit||c.filterAction==="ACCEPT";
+}
+function lteLocalDiag(d){
+  const c=d.lte;
+  if(!c.vpnEnabled||!c.ipsecEnabled)return "VPN / IPsec1 が無効です";
+  if(c.vpnType!=="IPsec"||c.iface!=="LTE"||c.tunnel!=="ESP"||c.keyManagement!=="IKE")return "IPsec のタイプ設定が不一致です";
+  if(c.localType!=="Single Address"||c.remoteType!=="Single Address"||!V(c.local)||!V(c.remote)||!V(c.gateway)||c.local===c.remote)return "ゲートウェイ・自局・対向局IPを確認してください";
+  if(c.auth!=="Pre-Shared"||!c.psk)return "事前共有キーが未設定です";
+  if(!lteLanTarget(d))return "自局LoopbackへのLAN /32経路またはモバイルルーター接続が不正です";
+  if(c.policy!=="ACCEPT")return "ポリシーがDROPです";
+  return "";
+}
+function lteTunnel(d){
+  const c=d.lte,err=lteLocalDiag(d);if(err)return {err};
+  const matches=devs.filter(x=>x.t==="lte"&&x!==d&&x.lte.sim===c.gateway);
+  if(matches.length!==1)return {err:"対向SIMアドレスが見つかりません"};
+  const B=matches[0],q=B.lte,other=lteLocalDiag(B);if(other)return {err:B.name+": "+other};
+  if(q.gateway!==c.sim||q.local!==c.remote||q.remote!==c.local)return {err:"対向のSIMまたはLoopback IDが不一致です"};
+  if(q.psk!==c.psk)return {err:"IKE: 事前共有キー不一致"};
+  if(["auth","idType","ikeMode","ikeEnc","ikeAuth","ikeDh","espEnc","espAuth","pfs"].some(k=>q[k]!==c[k])||(c.pfs&&q.espDh!==c.espDh))return {err:"IKE/IPsec 暗号・認証・DH・PFS設定不一致"};
+  if(!lteFilterAllows(B,c.sim,q.sim)||!lteFilterAllows(d,q.sim,c.sim))return {err:"LTE IPフィルターで拒否されました"};
+  return {B};
+}
 function fwd(s, dip, sip, dep = 0, underlay=false,active=true) {
   if(active)pruneSA();
-  let egress;
+  let egress, lteEncrypted=false;
   const T = tables(), path = [s.id], hops = [];
   let cur2 = s;
   if (s.t === "sw") return { err: s.name + ": L2\u30B9\u30A4\u30C3\u30C1\u306B\u306FIP\u304C\u3042\u308A\u307E\u305B\u3093", path, hops };
   for (let k = 0; k < 30; k++) {
-    if (owns(cur2, dip)) return { ok: 1, path, sip: sip || dip, hops, egress };
+    if (owns(cur2, dip)) return { ok: 1, path, sip: sip || dip, hops, egress, lteEncrypted };
     if(cur2!==s&&!routingOn(cur2))return {err:cur2.name+": IP routing disabled",path,hops};
     let nh, oi;
-    if (cur2.t === "pc") {
+    if(cur2.t==="lte"){
+      const c=cur2.lte;
+      if(dip===c.local){
+        const target=lteLanTarget(cur2);
+        if(!target)return {err:cur2.name+": LAN static route missing",path,hops};
+        oi=80;nh=c.routeGw;
+      }else{
+        if(underlay||dip!==c.remote||sip!==c.local)return {err:cur2.name+": IPsec selector mismatch",path,hops};
+        const t=lteTunnel(cur2);
+        if(t.err)return {err:cur2.name+": "+t.err,path,hops};
+        lteEncrypted=true;path.push(t.B.id);hops.push({n:t.B.name,ip:t.B.lte.sim});cur2=t.B;continue;
+      }
+    } else if (cur2.t === "pc") {
       const f = cur2.ifs[0];
       if (!ok(f)) return { err: cur2.name + ": IP\u672A\u8A2D\u5B9A", path, hops };
       oi = 0;
@@ -838,6 +919,7 @@ cmd("up", "show running-config", (r) => {
   if (r.ieee) {
     g();
     say(r, "bridge ieee enable");
+    if(r.bridgeAging!=null)say(r,"bridge ieee aging-time "+r.bridgeAging);
   }
   if(r.l3)say(r,routingOn(r)?"ip routing":"no ip routing");
   const order=ifOrd(r);
@@ -851,7 +933,8 @@ cmd("up", "show running-config", (r) => {
     if (f.tun) {
       Object.entries(f.tagVlans||{}).forEach(([n,id])=>say(r," vlan-type tagged VLAN"+n+" tag-id "+id));
       if (f.enc) say(r, " l2tp encapsulation " + f.enc);
-      if(f.timeout!=null)say(r," timeout "+f.timeout);
+      if(f.timeout!=null)say(r,(f.l2tpTimeoutSyntax?" l2tp timeout ":" timeout ")+f.timeout);
+      if(f.l2tpHostname)say(r," l2tp hostname "+f.l2tpHostname);
       if (f.tsrcIx != null) say(r, " l2tp source " + IF[f.tsrcIx]);
       else if (f.tsrc) say(r, " l2tp source " + f.tsrc);
       if (f.tdst) say(r, " l2tp peer " + f.tdst);
@@ -865,8 +948,9 @@ cmd("up", "show running-config", (r) => {
     if (r.l3 && i < 100 && !f.sw && !f.bg) say(r, " no switchport");
     if (f.ip) say(r, " ip address " + f.ip + (r.wa ? "/" + B(f.mask) : " " + f.mask));
     else if (r.wa && !f.bg && f.ipn == null) say(r, " no ip address");
-    if (f.bg) say(r, " bridge ieee " + f.bg);
+    if (f.bg) say(r, " bridge ieee " + f.bg+(f.portProtected?" port-protected":""));
     else if (f.sw) say(r, " switchport mode " + pm(f) + (pm(f) === "trunk" ? f.allow ? "\n switchport trunk allowed vlan " + f.allow.join(",") : "" : "\n switchport access vlan " + pv(f)));
+    if(f.bridgeMss)say(r," bridge ip tcp adjust-mss "+f.bridgeMss);
     if (f.cost) say(r, " ip ospf cost " + f.cost);
     for (const k in f.acl) say(r, " ip access-group " + f.acl[k] + " " + k);
     if (!f.up) say(r, " shutdown");
@@ -1106,6 +1190,9 @@ cmd("c", "no bridge ieee enable", (r) => {
   Object.keys(r.br || {}).forEach((n) => rmBr(r, +n));
   r.ieee = 0;
 });
+cmd("c","bridge ieee aging-time *",(r,a)=>{if(!r.wa||!/^\d+$/.test(a[0])||+a[0]<1)return "% Invalid aging-time";r.bridgeAging=+a[0];});
+cmd("i","bridge ieee * port-protected",(r,a)=>{sub(r,["bridge","ieee",a[0]]);if(cf(r).bg===+a[0])cf(r).portProtected=true;});
+cmd("i","bridge ip tcp adjust-mss *",(r,a)=>{if(!r.wa||!cf(r).tun||!/^\d+$/.test(a[0])||+a[0]<1)return "% Invalid MSS";cf(r).bridgeMss=+a[0];});
 cmd("i", "bridge ieee *", (r, a) => {
   if (a[0] === "enable") {
     r.ieee = 1;
@@ -1148,6 +1235,7 @@ cmd("i", "no bridge ieee", (r) => {
     return;
   }
   delete f.bg;
+  delete f.portProtected;
   if(r.wa && r.ctx>=100 && r.ctx<116)syncWaPorts(r);
   f.sw = 0;
   f.vlan = 1;
@@ -1177,7 +1265,11 @@ const tnl = (r, k, a) => {
   cmd("i", w + " key *", (r, a) => tnl(r, "key", a));
 });
 cmd("i", "l2tp peer *", (r, a) => tnl(r, "destination", a));
-cmd("i","timeout *",(r,a)=>{if(!cf(r).tun)return "% L2TP interface only";if(!/^\d+$/.test(a[0])||+a[0]<1)return "% Invalid timeout";cf(r).timeout=+a[0];});
+cmd("i","timeout *",(r,a)=>{if(!cf(r).tun)return "% L2TP interface only";if(!/^\d+$/.test(a[0])||+a[0]<1)return "% Invalid timeout";cf(r).timeout=+a[0];delete cf(r).l2tpTimeoutSyntax;});
+cmd("i","l2tp timeout *",(r,a)=>{if(!cf(r).tun||!/^\d+$/.test(a[0])||+a[0]<1)return "% Invalid L2TP timeout";cf(r).timeout=+a[0];cf(r).l2tpTimeoutSyntax=true;});
+cmd("i","l2tp hostname *",(r,a)=>{if(!cf(r).tun)return "% L2TP interface only";cf(r).l2tpHostname=a[0];});
+cmd("i","no l2tp hostname",(r)=>{if(cf(r).tun)delete cf(r).l2tpHostname;});
+cmd("i","no l2tp timeout",(r)=>{if(cf(r).tun){delete cf(r).timeout;delete cf(r).l2tpTimeoutSyntax;}});
 cmd("i","no timeout",(r)=>{if(!cf(r).tun)return "% L2TP interface only";delete cf(r).timeout;});
 cmd("i", "no l2tp source", (r) => {
   const f = cf(r);
@@ -1849,7 +1941,8 @@ const deviceHelpContent={
   sw:{title:"L2スイッチ",role:"MACアドレスを基にEthernetフレームを転送し、同一ネットワーク内の機器を接続する装置です。",features:["Ethernetフレームの転送","VLANによるネットワークの分割","アクセスポート・トランクポートの設定"]},
   l3:{title:"L3スイッチ",role:"L2スイッチの機能に加え、異なるIPネットワーク間のルーティングを行う装置です。",features:["VLAN間ルーティング（SVI）","ルーテッドポートの設定（no switchport）","スタティックルーティング・RIP・OSPF"]},
   rt:{title:"ルーター",role:"宛先IPアドレスを基に経路を選択し、異なるネットワーク間でパケットを中継する装置です。",features:["スタティックルーティング","RIP・OSPFによる動的ルーティング","異なるルーティングプロトコル間の再配送","ACLによる通信制御"]},
-  wa:{title:"モバイルルーター（VPN）",role:"離れた拠点をVPNで接続し、広域ネットワークを介した拠点間通信を行う装置です。",features:["IPsecによる暗号化通信","L2TPv3によるL2ネットワークの延伸","VLAN・BridgeによるL2接続","一対一・一対多のVPN接続","スタティックルーティング"]}
+  wa:{title:"モバイルルーター（VPN）",role:"離れた拠点をVPNで接続し、広域ネットワークを介した拠点間通信を行う装置です。",features:["IPsecによる暗号化通信","L2TPv3によるL2ネットワークの延伸","VLAN・BridgeによるL2接続","一対一・一対多のVPN接続","スタティックルーティング"]},
+  lte:{title:"LTE（通信機器）",role:"SIM設定済みのLTE回線を使い、モバイルルーターのLoopback間通信をIPsecで保護する装置です。",features:["GUIによるIPsec・IKE設定","SIMアドレスによる対向LTE指定","LAN側への静的ルーティング","ポリシー・IPフィルター設定"]}
 };
 let deviceHelpTrigger=null;
 function openDeviceHelp(type,trigger){
@@ -1859,6 +1952,7 @@ function openDeviceHelp(type,trigger){
   $("deviceHelpTitle").textContent=data.title;
   const illustration=$("deviceHelpImage");
   illustration.dataset.device=type;
+  illustration.parentNode.hidden=type==="lte";
   illustration.setAttribute("aria-label",data.title+"の外観イメージ（参考）");
   $("deviceHelpRole").textContent=data.role;
   const list=$("deviceHelpFunctions");
@@ -1881,7 +1975,7 @@ document.addEventListener("keydown",e=>{
   else if(e.key==="Tab"){e.preventDefault();$("deviceHelpClose").focus();}
 });
 const toolHeading=document.createElement("span");toolHeading.textContent="機器・操作ボタン";toolHeading.style.cssText="display:block;flex-basis:100%;width:100%;font-size:12px;color:var(--sub);line-height:1.4;margin:2px 0 0;";const topTools=document.createElement("div");topTools.style.cssText="display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;width:100%;flex-basis:100%";const deviceTools=document.createElement("div");deviceTools.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1 1 auto;min-width:0";deviceTools.appendChild(toolHeading);topTools.appendChild(deviceTools);tb.appendChild(topTools);
-[["sel", "\u9078\u629E"], ["del", "\u524A\u9664"], ["pc", "PC"], ["sw", "\u30B9\u30A4\u30C3\u30C1"], ["rt", "\u30EB\u30FC\u30BF\u30FC"], ["l3", "L3\u30B9\u30A4\u30C3\u30C1"], ["wa", "モバイルルーター"], ["link", "\u30B1\u30FC\u30D6\u30EB"], ["reset", "\u30EA\u30BB\u30C3\u30C8"]].forEach(([m, l]) => {
+[["sel", "\u9078\u629E"], ["del", "\u524A\u9664"], ["pc", "PC"], ["sw", "\u30B9\u30A4\u30C3\u30C1"], ["rt", "\u30EB\u30FC\u30BF\u30FC"], ["l3", "L3\u30B9\u30A4\u30C3\u30C1"], ["wa", "モバイルルーター"], ["lte","LTE"], ["link", "\u30B1\u30FC\u30D6\u30EB"], ["reset", "\u30EA\u30BB\u30C3\u30C8"]].forEach(([m, l]) => {
   const b = document.createElement("button");
   b.textContent = l;
   b.dataset.m = m;
@@ -1910,7 +2004,7 @@ const toolHeading=document.createElement("span");toolHeading.textContent="機器
       }
       return;
     }
-    if (["pc", "sw", "rt", "l3", "wa"].includes(m)) {
+    if (["pc", "sw", "rt", "l3", "wa","lte"].includes(m)) {
       const [nx, ny] = newSpot(), d = addDev(m, nx, ny);
       sel = d.id;
       draw();
@@ -1938,7 +2032,7 @@ const toolHeading=document.createElement("span");toolHeading.textContent="機器
   lb.textContent = "\u30B5\u30F3\u30D7\u30EB";
   lb.style.cssText = "display:block;flex-basis:100%;width:100%;font-size:12px;color:var(--sub);line-height:1.4;margin:2px 0 0;";
   tb.appendChild(lb);
-  [["\u30EB\u30FC\u30BF\u30FC", sampleRouter], ["L3\u30B9\u30A4\u30C3\u30C1", sampleL3], ["IPsec VPN", sampleVpn], ["L2TP VPN", sampleL2tp], ["\u58EB", sampleShi], ["曹", sampleSou], ["VPN VLAN", sampleWaVlan], ["再配送ランダム", sampleRedisRandom], ["\u30E9\u30F3\u30C0\u30E0", randNet]].forEach(([l, f]) => {
+  [["\u30EB\u30FC\u30BF\u30FC", sampleRouter], ["L3\u30B9\u30A4\u30C3\u30C1", sampleL3], ["IPsec VPN", sampleVpn], ["L2TP VPN", sampleL2tp], ["LTE",sampleLte], ["\u58EB", sampleShi], ["曹", sampleSou], ["VPN VLAN", sampleWaVlan], ["再配送ランダム", sampleRedisRandom], ["\u30E9\u30F3\u30C0\u30E0", randNet]].forEach(([l, f]) => {
     const b = document.createElement("button");
     b.textContent = l;
     b.dataset.sample = l;
@@ -2017,8 +2111,9 @@ function decodeTopology(raw) {
   if(!x || x.version!==1 || !Array.isArray(x.devs) || !Array.isArray(x.links) || x.devs.length>500 || x.links.length>2000) throw Error("構成形式が不正です");
   const ids=new Map();
   for(const d of x.devs) {
-    if(!d || !Number.isSafeInteger(d.id) || d.id<1 || ids.has(d.id) || !["pc","rt","sw"].includes(d.t) || typeof d.name!=="string" || !Number.isFinite(d.x) || !Number.isFinite(d.y) || !Array.isArray(d.ifs) || d.ifs.length>10000 || !Array.isArray(d.out) || typeof d.mode!=="string" || (d.t!=="pc" && (!Array.isArray(d.st) || !d.vl || !d.acls))) throw Error("機器情報が不正です");
+    if(!d || !Number.isSafeInteger(d.id) || d.id<1 || ids.has(d.id) || !["pc","rt","sw","lte"].includes(d.t) || typeof d.name!=="string" || !Number.isFinite(d.x) || !Number.isFinite(d.y) || !Array.isArray(d.ifs) || d.ifs.length>10000 || !Array.isArray(d.out) || typeof d.mode!=="string" || (d.t!=="pc" && (!Array.isArray(d.st) || !d.vl || !d.acls))) throw Error("機器情報が不正です");
     d.ifs.forEach((v,i)=>{if(v===null) delete d.ifs[i]; else if(typeof v!=="object" || Array.isArray(v)) throw Error("インターフェース情報が不正です");});
+    if(d.t==="lte"&&(!d.lte||!V(d.lte.sim)||!d.ifs[80]||!Array.isArray(d.pl)))throw Error("LTE機器情報が不正です");
     ids.set(d.id,d);
   }
   for(const l of x.links) if(!l || !ids.has(l.a) || !ids.has(l.b) || l.a===l.b || !Number.isInteger(l.ia) || !Number.isInteger(l.ib) || !ids.get(l.a).ifs[l.ia] || !ids.get(l.b).ifs[l.ib]) throw Error("接続情報が不正です");
@@ -2148,6 +2243,15 @@ function draw() {
     const tx = el("text", { x: p.x, y: p.y + 4, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#fff", style: "pointer-events:none" });
     tx.textContent = lb;
   });
+  // Draw the virtual carrier span separately from the Ethernet cables.
+  devs.filter(d=>d.t==="lte").forEach(a=>{
+    const b=devs.find(x=>x.t==="lte"&&x!==a&&x.lte.sim===a.lte.gateway);
+    if(!b||a.id>b.id&&b.lte.gateway===a.lte.sim)return;
+    const up=!lteTunnel(a).err;
+    el("line",{x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:up?"#07867d":sub2,"stroke-width":3,"stroke-dasharray":"6 6",style:"pointer-events:none"});
+    const mx=(a.x+b.x)/2,my=(a.y+b.y)/2-12;
+    const l=el("text",{x:mx,y:my,"font-size":10,"text-anchor":"middle",fill:up?"#07867d":sub2,stroke:pnl,"stroke-width":3,"paint-order":"stroke",style:"pointer-events:none"});l.textContent=up?"LTE / IPsec UP":"LTE / IPsec DOWN";
+  });
   const vs = vpnSessions(), vup = /* @__PURE__ */ new Set();
   vs.forEach((s, n) => {
     if (s.over) return;
@@ -2194,6 +2298,12 @@ function draw() {
       tx.textContent = "VPN";
       el("rect", { x: d.x - 7, y: d.y + 3, width: 14, height: 11, rx: 2, fill: "#fff" }, g);
       el("path", { d: `M${d.x - 4} ${d.y + 3}v-3a4 4 0 0 1 8 0v3`, stroke: "#fff", fill: "none", "stroke-width": 2 }, g);
+    }
+    if(d.t==="lte"){
+      const online=!lteTunnel(d).err;
+      el("rect",{x:d.x-30,y:d.y-20,width:60,height:40,rx:7,fill:online?"#07867d":"#64748b",stroke:st,"stroke-width":2},g);
+      const lt=el("text",{x:d.x,y:d.y-3,"text-anchor":"middle","font-size":12,"font-weight":700,fill:"#fff"},g);lt.textContent="LTE";
+      [0,1,2,3].forEach(i=>el("rect",{x:d.x-12+i*7,y:d.y+12-i*3,width:4,height:4+i*3,rx:1,fill:"#fff"},g));
     }
     if (d.t === "rt" && !d.l3 && !d.wa) {
       el("circle", { cx: d.x, cy: d.y, r: 25, fill: "#1f78d1", stroke: st, "stroke-width": 2.5 }, g);
@@ -2371,12 +2481,87 @@ function refreshCandidates(d,ci){
  const {cs,done}=completionChoices(d,ci.value);
  cs.forEach(c=>{const b=document.createElement("button");b.textContent=c;b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{ci.value=[...done,c].join(" ")+" ";refreshCandidates(d,ci);};box.appendChild(b);});
 }
+function ltePanel(d,p){
+  const c=d.lte;
+  const field=(key,label,kind="text",options=[],wide=false)=>({key,label,kind,options,wide});
+  const F=field, selField=(key,label,options)=>F(key,label,"select",options), chk=(key,label)=>F(key,label,"checkbox"), num=(key,label)=>F(key,label,"number");
+  const sections=[
+    {label:"基本 / LAN",groups:[["SIM・LAN",[
+      F("sim","SIMアドレス（設定済み）","readonly",[],true),F("lanIp","LAN IPアドレス","ip"),F("lanMask","LANサブネットマスク","mask")
+    ]]]},
+    {label:"VPN",groups:[["タイプ設定",[selField("vpnType","VPN接続",["IPsec"]),chk("vpnEnabled","VPN有効")]],["IPsec1（LTE）",[
+      chk("ipsecEnabled","IPsec1 有効"),selField("iface","インターフェース",["LTE"]),selField("tunnel","トンネルモード",["ESP"]),F("gateway","対向SIMアドレス","ip"),selField("localType","自局IPタイプ",["Single Address"]),F("local","自局Loopback","ip"),selField("remoteType","対向局IPタイプ",["Single Address"]),F("remote","対向Loopback","ip"),selField("keyManagement","キー管理方式",["IKE"])
+    ]]]},
+    {label:"IKE",groups:[["IKE設定（LTE）",[
+      selField("auth","認証方式",["Pre-Shared"]),F("psk","事前共有キー","password",[],true),chk("pfs","PFS方式"),num("dpd","DPDインターバル（秒）"),selField("rekey","キー再生成",["On","Off"]),selField("idType","ID type",["None","IP Address"])
+    ]],["Phase 1",[
+      selField("ikeMode","モード",["Main","Aggressive"]),selField("ikeEnc","暗号化",["AES256","AES192","AES128","3DES"]),selField("ikeAuth","認証",["MD5","SHA1","SHA256"]),selField("ikeDh","Diffie-Hellman",["768","1024","1536","2048"]),num("ikeLife","ISAKMP SA生存時間")
+    ]],["Phase 2",[
+      selField("espEnc","暗号化",["AES256","AES192","AES128","3DES"]),selField("espAuth","認証",["MD5","SHA1","SHA256"]),selField("espDh","Diffie-Hellman",["768","1024","1536","2048"]),num("espLife","IPsec SA生存時間")
+    ]]]},
+    {label:"経路 / フィルタ",groups:[["静的ルーティング",[
+      chk("routeEnabled","静的ルーティング有効"),F("routeDest","宛先Loopback","ip"),F("routeMask","宛先サブネットマスク","mask"),selField("routeIf","宛先インターフェース",["LAN"]),F("routeGw","ゲートウェイIP","ip"),num("metric","メトリック")
+    ]],["ポリシー",[selField("policy","ポリシー",["ACCEPT","DROP"])]],["IPフィルター（1ルール）",[
+      chk("filterEnabled","IPフィルター有効"),selField("filterIf","入力インターフェース",["LTE","LAN"]),selField("filterAction","ポリシー",["ACCEPT","DROP"]),F("filterName","フィルター名"),selField("filterProto","プロトコル",["ANY","ESP","TCP","UDP","ICMP"]),F("filterSrc","送信元IP","ip"),F("filterSrcMask","送信元マスク","mask"),F("filterDst","宛先IP","ip"),F("filterDstMask","宛先マスク","mask"),F("filterSport","送信元ポート"),F("filterDport","宛先ポート")
+    ]]]}
+  ];
+  p.textContent="";
+  const root=document.createElement("div");root.className="lte-ui";p.appendChild(root);
+  const head=document.createElement("div");head.className="lte-head";root.appendChild(head);
+  const identity=document.createElement("div");const title=document.createElement("h2");title.textContent=d.name;identity.appendChild(title);const sim=document.createElement("small");sim.textContent="SIM 設定済み / "+c.sim;identity.appendChild(sim);head.appendChild(identity);
+  const diag=lteTunnel(d),badge=document.createElement("span");badge.className="lte-state"+(diag.err?"":" up");badge.textContent=diag.err?"IPsec DOWN":"IPsec UP";head.appendChild(badge);
+  const status=document.createElement("div");status.className="lte-status";status.textContent=diag.err||("対向 "+diag.B.name+"："+diag.B.lte.sim+" / IPsec 設定一致");root.appendChild(status);
+  const tabs=document.createElement("div");tabs.className="lte-tabs";root.appendChild(tabs);
+  const form=document.createElement("form");form.className="lte-form";root.appendChild(form);
+  const inputs={},panes=[],buttons=[];
+  function activate(index){d.lteTab=index;panes.forEach((x,i)=>x.hidden=i!==index);buttons.forEach((b,i)=>{b.classList.toggle("on",i===index);b.setAttribute("aria-pressed",String(i===index));});}
+  sections.forEach((section,index)=>{
+    const button=document.createElement("button");button.type="button";button.textContent=section.label;button.onclick=()=>activate(index);tabs.appendChild(button);buttons.push(button);
+    const pane=document.createElement("section");form.appendChild(pane);panes.push(pane);
+    section.groups.forEach(([heading,fields])=>{
+      const h=document.createElement("h3");h.textContent=heading;pane.appendChild(h);
+      const grid=document.createElement("div");grid.className="lte-fields";pane.appendChild(grid);
+      fields.forEach(spec=>{
+        const label=document.createElement("label");if(spec.wide)label.classList.add("lte-wide");if(spec.kind==="checkbox")label.classList.add("check");
+        const caption=document.createElement("span");caption.textContent=spec.label;
+        const input=document.createElement(spec.kind==="select"?"select":"input");input.name=spec.key;
+        if(spec.kind==="select")spec.options.forEach(value=>{const o=document.createElement("option");o.value=value;o.textContent=value;input.appendChild(o);});
+        else{input.type=["checkbox","number","password"].includes(spec.kind)?spec.kind:"text";if(spec.kind==="number"){input.min="0";input.step="1";}if(spec.kind==="readonly")input.readOnly=true;if(["ip","mask"].includes(spec.kind))input.setAttribute("inputmode","decimal");if(spec.kind==="password")input.autocomplete="new-password";}
+        const value=spec.key==="lanIp"?d.ifs[80].ip:spec.key==="lanMask"?d.ifs[80].mask:c[spec.key];
+        if(spec.kind==="checkbox")input.checked=!!value;else input.value=value??"";
+        input.setAttribute("aria-label",spec.label);inputs[spec.key]={input,spec};
+        if(spec.kind==="checkbox"){label.appendChild(input);label.appendChild(caption);}else{label.appendChild(caption);label.appendChild(input);}
+        grid.appendChild(label);
+      });
+    });
+  });
+  const note=document.createElement("div");note.className="lte-note";note.textContent="練成用：SIM網・IPsecは通信判定による模擬動作です。SA時間・DPD・再生成のタイマー、LAN入力フィルターとTCP/UDPポート判定は未シミュレート。";form.appendChild(note);
+  const actions=document.createElement("div");actions.className="lte-actions";form.appendChild(actions);
+  const apply=document.createElement("button");apply.type="submit";apply.className="lte-save";apply.textContent="設定を適用";actions.appendChild(apply);
+  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="変更を破棄";cancel.onclick=()=>ltePanel(d,p);actions.appendChild(cancel);
+  const message=document.createElement("div");message.setAttribute("role","status");message.style.fontSize="12px";form.appendChild(message);
+  form.noValidate=true;
+  form.onsubmit=e=>{
+    e.preventDefault();const values={};
+    for(const [key,{input,spec}] of Object.entries(inputs)){
+      if(spec.kind==="readonly")continue;
+      let value=spec.kind==="checkbox"?input.checked:String(input.value).trim();
+      if((spec.kind==="ip"&&value&&!V(value))||(spec.kind==="mask"&&!cmask(value))){message.textContent=spec.label+"：正しいIPv4アドレスまたはマスクを入力してください。";return;}
+      if(spec.kind==="number"){if(!/^\d+$/.test(value)||+value>65535||(key!=="dpd"&&+value<1)){message.textContent=spec.label+"：整数の設定値を確認してください。";return;}value=+value;}
+      values[key]=value;
+    }
+    d.ifs[80].ip=values.lanIp;d.ifs[80].mask=values.lanMask;delete values.lanIp;delete values.lanMask;
+    Object.assign(c,values);cfgV++;draw();ltePanel(d,p);$("msg").textContent=d.name+" のLTE設定を適用しました。";
+  };
+  activate(Math.min(3,Math.max(0,Number(d.lteTab)||0)));
+}
 function panel() {
   const d = get(sel), p = $("pn");
   if (!d) {
     p.textContent = "\u6A5F\u5668\u3092\u30AF\u30EA\u30C3\u30AF\u3057\u3066\u9078\u629E";
     return;
   }
+  if(d.t==="lte"){ltePanel(d,p);return;}
   let h = `<b>${d.name}</b>`;
   if (d.t === "pc") h += `<label>IP\u30A2\u30C9\u30EC\u30B9</label><input data-k="ip" value="${d.ifs[0].ip}"><label>\u30B5\u30D6\u30CD\u30C3\u30C8\u30DE\u30B9\u30AF</label><input data-k="mask" value="${d.ifs[0].mask}"><label>\u30C7\u30D5\u30A9\u30EB\u30C8\u30B2\u30FC\u30C8\u30A6\u30A7\u30A4</label><input data-k="gw" value="${d.gw}">`;
   h += `<div class="con ${d.t==="pc"?"pc-cmd":""}" id="con"><div class="terminal-log" id="terminalLog"></div></div><div class="pl ${d.t==="pc"?"pc-cmd":""}"><span id="pr"></span><input id="ci" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"></div><div id="mobileAssist"><label><input type="checkbox" id="assistToggle">コマンド入力補助</label><div id="mobileCandidates"></div></div><div class="qk" id="qk"></div><div class="hint">${d.t !== "pc" ? "Tab\u3067\u88DC\u5B8C / ? \u3067\u30B3\u30DE\u30F3\u30C9\u4E00\u89A7 / \u2191\u2193\u3067\u5C65\u6B74 / \u4F8B: show ip route" : "ping x.x.x.x / tracert x.x.x.x / ipconfig / cls / help"}</div>`;
@@ -2950,6 +3135,22 @@ function sampleSou() {
   $("msg").textContent="曹サンプル: RIP / OSPF / VLAN / L2TP over IPsec（一対多）。PC1↔PC3、PC2↔PC4で疎通を確認。";
 }
 
+function sampleLte(){
+  devs=[];links=[];nid=1;mode="sel";lf=null;
+  const p1=addDev("pc",55,205),a=addDev("wa",190,205),x=addDev("lte",325,205),y=addDev("lte",475,205),b=addDev("wa",610,205),p2=addDev("pc",745,205);
+  p1.ifs[0].ip="192.168.10.10";p2.ifs[0].ip="192.168.10.11";
+  mkLink(p1.id,a.id,0,21);mkLink(a.id,x.id,20,80);mkLink(y.id,b.id,80,20);mkLink(b.id,p2.id,21,0);
+  const mobile=(d,wan,gw,lo,peer,host)=>sc(d,"en;conf t;hostname "+host+";bridge ieee enable;bridge ieee aging-time 60;int GigaEthernet0.0;ip address "+wan+"/30;no shut;exit;int GigaEthernet1.0;vlan-type port VLAN0 port 1 2;no ip address;no shut;exit;int VLAN0;no ip address;bridge ieee 1;no shut;exit;int loopback0.0;ip address "+lo+"/32;no shut;exit;int l2tp0;l2tp encapsulation l2tpv3;l2tp timeout 60;l2tp hostname "+host+";l2tp source loopback0.0;l2tp peer "+peer+";bridge ieee 1 port-protected;bridge ip tcp adjust-mss 1312;no shut;exit;ip route "+peer+"/32 "+gw+";led vpn l2tp;end");
+  mobile(a,"192.168.1.82","192.168.1.81","172.16.24.4","172.16.24.5","VPN1");
+  mobile(b,"192.168.1.86","192.168.1.85","172.16.24.5","172.16.24.4","VPN2");
+  const config=(d,other,lan,local,remote,gw)=>{
+    d.ifs[80].ip=lan;d.ifs[80].mask="255.255.255.252";
+    Object.assign(d.lte,{vpnEnabled:true,ipsecEnabled:true,gateway:other.lte.sim,local,remote,psk:"training-lte",routeEnabled:true,routeDest:local,routeGw:gw});
+  };
+  config(x,y,"192.168.1.81","172.16.24.4","172.16.24.5","192.168.1.82");
+  config(y,x,"192.168.1.85","172.16.24.5","172.16.24.4","192.168.1.86");
+  sel=x.id;cfgV++;draw();panel();$("msg").textContent="LTEサンプル：PC1 → VPN1 → LTE1 ⇄ LTE2 → VPN2 → PC2。PC1から192.168.10.11へPing。LTEを選択してGUI設定を確認。";
+}
 function sampleVpn() {
   devs = [];
   links = [];
