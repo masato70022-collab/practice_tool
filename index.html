@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build: v98 -->
+<!-- build: v99 -->
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>システム練成ツール</title>
@@ -13,9 +13,13 @@
 <meta name="theme-color" content="#1e40af">
 
 <meta name="claude:search" content="ルーター・L3スイッチ・VPN(VPNルータ)・PCをつないでIOS風CLIで設定するネットワーク学習用シミュレーター。RIP/OSPF/スタティック、VLAN、L2TPv3、IPsec、bridge ieeeに対応し、サンプルとランダム構成を備えます。Packet Tracerのような教育用ツール。">
+<script>
+try{var savedTheme=localStorage.getItem("practice_tool.theme.v1");if(savedTheme==="light"||savedTheme==="dark")document.documentElement.dataset.theme=savedTheme;}catch(e){}
+</script>
 <style>
 :root{--bg:#f4f6f9;--panel:#fff;--text:#1d2733;--sub:#5b6a7a;--line:#c5ced8;--acc:#0a7cff;--ok:#1a9b4b;--cv:#fbfcfe;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171d;--panel:#1b232c;--text:#e6ebf0;--sub:#93a1b0;--line:#34414e;--acc:#4da3ff;--ok:#4cd07d;--cv:#161d25;color-scheme:dark}}
+:root[data-theme="light"]{color-scheme:light}
 :root[data-theme="dark"]{--bg:#12171d;--panel:#1b232c;--text:#e6ebf0;--sub:#93a1b0;--line:#34414e;--acc:#4da3ff;--ok:#4cd07d;--cv:#161d25;color-scheme:dark}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}button{-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
 input,select,textarea{font-size:16px}
@@ -27,6 +31,10 @@ header small{font-weight:400;color:var(--sub);margin-left:8px}
 .wrap{display:grid;grid-template-columns:1fr 400px;gap:10px;padding:10px}
 @media(max-width:900px){.wrap{grid-template-columns:1fr}}
 .tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+#themeButton{white-space:nowrap}
+.grade-samples{display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding-left:16px;border-left:1px solid var(--line);flex:0 0 auto}
+.grade-samples button{min-width:48px}
+@media(max-width:480px){.grade-samples{padding-left:12px;gap:5px}}
 button{font:inherit;padding:6px 11px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:6px;cursor:pointer}
 button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 button.rst{background:#dc2626;color:#fff;border-color:#dc2626;font-weight:600}
@@ -217,7 +225,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
-<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">v98</span><small>IOS風CLI / スタティック・RIP・OSPF・再配送・ACL</small></div><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></header>
+<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">v99</span><small>IOS風CLI / スタティック・RIP・OSPF・再配送・ACL</small></div><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="themeButton" aria-label="ダークモード" aria-pressed="false">ダークモード</button><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></header>
 <div class="wrap"><div id="networkPane"><div id="mobileActions"><button id="mobileTools">機器・サンプル</button><button id="mobileFit">全体表示</button><button id="mobileFiles">保存・読込</button></div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
 <div id="linkDetail" hidden style="border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:12px;position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;box-shadow:0 6px 24px rgba(0,0,0,.35);margin:0;font-size:14px;"></div><div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで機器と接続ポートを順に選択します。</div></div>
 <div class="box" id="pn">機器をクリックして選択</div></div>
@@ -2137,7 +2145,7 @@ const toolHeading=document.createElement("span");toolHeading.textContent="機器
   lb.textContent = "\u30B5\u30F3\u30D7\u30EB";
   lb.style.cssText = "display:block;flex-basis:100%;width:100%;font-size:12px;color:var(--sub);line-height:1.4;margin:2px 0 0;";
   tb.appendChild(lb);
-  [["\u30EB\u30FC\u30BF\u30FC", sampleRouter], ["L3\u30B9\u30A4\u30C3\u30C1", sampleL3], ["IPsec VPN", sampleVpn], ["L2TP VPN", sampleL2tp], ["LTE",sampleLte], ["\u58EB", sampleShi], ["曹", sampleSou], ["VPN VLAN", sampleWaVlan], ["再配送ランダム", sampleRedisRandom], ["\u30E9\u30F3\u30C0\u30E0", randNet]].forEach(([l, f]) => {
+  [["\u30EB\u30FC\u30BF\u30FC", sampleRouter], ["L3\u30B9\u30A4\u30C3\u30C1", sampleL3], ["IPsec VPN", sampleVpn], ["L2TP VPN", sampleL2tp], ["LTE",sampleLte], ["VPN VLAN", sampleWaVlan], ["再配送ランダム", sampleRedisRandom], ["\u30E9\u30F3\u30C0\u30E0", randNet]].forEach(([l, f]) => {
     const b = document.createElement("button");
     b.textContent = l;
     b.dataset.sample = l;
@@ -2156,6 +2164,15 @@ const toolHeading=document.createElement("span");toolHeading.textContent="機器
     resetMobileZoom();
   };
   tb.appendChild(zb);
+  const grades=document.createElement("span");
+  grades.className="grade-samples";
+  grades.setAttribute("role","group");
+  grades.setAttribute("aria-label","士・曹サンプル");
+  [["士",sampleShi],["曹",sampleSou]].forEach(([l,f])=>{
+    const b=document.createElement("button");b.textContent=l;b.dataset.sample=l;b.setAttribute("aria-pressed","false");
+    b.onclick=()=>{f();selectSample(l);};grades.appendChild(b);
+  });
+  tb.appendChild(grades);
 }
 function routingAdj() {
   const L = [];
@@ -3400,6 +3417,15 @@ function setupLayoutPicker(){
  $("mobileFiles").onclick=()=>{root.dataset.menu=root.dataset.menu==="files"?"":"files";};
  $("mobileFit").onclick=resetMobileZoom;
 }
+function setupThemeButton(){
+  const root=document.documentElement,button=$("themeButton"),system=window.matchMedia("(prefers-color-scheme: dark)"),key="practice_tool.theme.v1";
+  const isDark=()=>root.dataset.theme?root.dataset.theme==="dark":system.matches;
+  const update=()=>{const dark=isDark();button.textContent=dark?"ライトモード":"ダークモード";button.setAttribute("aria-pressed",String(dark));button.title=dark?"ライトモードに切り替え":"ダークモードに切り替え";};
+  update();
+  button.onclick=()=>{const value=isDark()?"light":"dark";root.dataset.theme=value;try{localStorage.setItem(key,value);}catch(e){}update();draw();};
+  const onSystemChange=()=>{if(!root.dataset.theme){update();draw();}};
+  if(system.addEventListener)system.addEventListener("change",onSystemChange);else if(system.addListener)system.addListener(onSystemChange);
+}
 // Sound button: playback starts only on an intentional tap or click.
 {
   const button = document.getElementById("okaButton");
@@ -3419,6 +3445,7 @@ function setupLayoutPicker(){
 }
 setupTopologyControls();
 setupLayoutPicker();
+setupThemeButton();
 let loadedTopology=false;
 try { const raw=localStorage.getItem(SAVE_KEY); if(raw){applyTopology(decodeTopology(raw));loadedTopology=true;} } catch(e){$("saveStatus").textContent="保存データを復元できませんでした";}
 if(!loadedTopology){sampleRouter(1);selectSample("ルーター");}
