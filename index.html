@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build: v109 -->
+<!-- build: v110 -->
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>システム練成ツール</title>
@@ -239,7 +239,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
-<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">ver.109</span></div><div class="headerActions"><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="themeButton" aria-label="ダークモード" aria-pressed="false">ダークモード</button><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></div></header>
+<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">ver.110</span></div><div class="headerActions"><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="themeButton" aria-label="ダークモード" aria-pressed="false">ダークモード</button><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></div></header>
 <div class="wrap"><div id="networkPane"><div id="mobileActions"><button id="mobileTools">機器・サンプル</button><button id="mobileFit">全体表示</button><button id="mobileFiles">保存・読込</button></div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
 <details id="networkWarnings" class="diagnostic-panel"><summary id="warningSummary">アドレス診断</summary><ul id="warningList"></ul></details>
 <details id="routingWarnings" class="diagnostic-panel"><summary id="routingWarningSummary">ルーティング診断</summary><ul id="routingWarningList"></ul></details>
@@ -3315,134 +3315,141 @@ function resetAll() {
   panel();
   $("msg").textContent = "\u5168\u524A\u9664\u3057\u307E\u3057\u305F\u3002";
 }
-function randNet() {
-  devs = [];
-  links = [];
-  nid = 1;
-  sel = null;
-  lf = null;
-  mode = "sel";
-  const R = Math.random, pick = (a) => a[Math.floor(R() * a.length)], n = 3 + Math.floor(R() * 3), nodes = [], X = (i) => 100 + i * (600 / (n - 1)), Y = (i) => i % 2 ? 245 : 185, S2 = (i) => i % 2 ? 1 : -1;
-  const pc = (x, y, lan, j) => {
-    const p = addDev("pc", x, y);
-    p.ifs[0].ip = `${lan}.${10 + j}`;
-    p.gw = `${lan}.1`;
-    return p;
-  };
-  for (let i = 0; i < n; i++) {
-    const k = i===0||R() < 0.4 ? "l3" : "rt", d = addDev(k, X(i), Y(i)), lan = `192.168.${10 + i}`, nd = { d, k, i, lan, nb: [], deg: 0, cfg: k === "l3" ? `int vlan 1;ip address ${lan}.1 255.255.255.0;no shut;exit;` : `int g0/0;ip address ${lan}.1 255.255.255.0;no shut;` };
-    nodes.push(nd);
-    if(k==="l3"){
-      const v=10+i*2, v2=v+1, lan2=`192.168.${30+i}`;nd.lan2=lan2;
-      nd.cfg=`ip routing;vlan ${v};exit;vlan ${v2};exit;int vlan ${v};ip address ${lan}.1 255.255.255.0;no shut;exit;int vlan ${v2};ip address ${lan2}.1 255.255.255.0;no shut;exit;`;
-      [lan,lan2].forEach((sub,j)=>{const q=pc(X(i)+(j?40:-40),Y(i)+S2(i)*95,sub,0);mkLink(d.id,q.id);const l=links[links.length-1];nd.cfg+=`int g0/${l.ia};switchport mode access;switchport access vlan ${v+j};no shut;exit;`;});
-    } else if (R() < 0.7) {
-      const s = addDev("sw", X(i), Y(i) + S2(i) * 85);
-      mkLink(d.id, s.id);
-      [1, -1].forEach((sg, j) => {
-        const q = pc(s.x + sg * 65, s.y + S2(i) * 60, lan, j);
-        mkLink(q.id, s.id);
-      });
-    } else {
-      const q = pc(X(i), Y(i) + S2(i) * 95, lan, 0);
-      mkLink(d.id, q.id);
-    }
+// Rotate through scenario families in shuffled order; parameters and topology vary within each family.
+const RANDOM_FAMILIES=["routed","redistribution","acl","l2tp","ipsec","tagged","multi","lte","lte-tagged","lte-filter"];
+let randomBag=[],lastRandomFamily=null;
+function randNet(){
+  if(!randomBag.length){
+    randomBag=[...RANDOM_FAMILIES];
+    for(let i=randomBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[randomBag[i],randomBag[j]]=[randomBag[j],randomBag[i]];}
+    if(randomBag[0]===lastRandomFamily)[randomBag[0],randomBag[1]]=[randomBag[1],randomBag[0]];
   }
-  const ed = [], add = (a, b) => {
-    ed.push([a, b]);
-    nodes[a].deg++;
-    nodes[b].deg++;
-  };
-  for (let i = 1; i < n; i++) add(i - 1, i);
-  const c2 = [];
-  for (let a = 0; a + 2 < n; a++) if (nodes[a].deg < 3 && nodes[a + 2].deg < 3) c2.push(a);
-  const mid = /* @__PURE__ */ new Set();
-  if (c2.length && R() < 0.6) {
-    const a = pick(c2);
-    add(a, a + 2);
-    mid.add(a + 1);
-  }
-  let ek = 0;
-  const wire = (A, B2) => {
-    mkLink(A.d.id, B2.d.id);
-    const l = links[links.length - 1], sn = `192.168.${100 + ek}`, ipA = `${sn}.1`, ipB = `${sn}.2`;
-    ek++;
-    const pf = (N, ix, ip) => N.k === "wa" ? `int GigaEthernet0.0;ip address ${ip}/30;no shut;` : `int g0/${ix};${N.k === "l3" ? "no switchport;" : ""}ip address ${ip} 255.255.255.252;no shut;`;
-    A.myIp = ipA;
-    B2.myIp = ipB;
-    B2.sub = `${sn}.0`;
-    A.subs = (A.subs || []).concat(`${sn}.0`);
-    B2.subs = (B2.subs || []).concat(`${sn}.0`);
-    A.cfg += pf(A, l.ia, ipA);
-    B2.cfg += pf(B2, l.ib, ipB);
-    A.nb.push({ to: B2, ip: ipB });
-    B2.nb.push({ to: A, ip: ipA });
-  };
-  ed.forEach(([a, b]) => wire(nodes[a], nodes[b]));
-  const was = [], cand = nodes.filter((x) => (x.k === "l3" || x.deg < 3) && !mid.has(x.i));
-  let vt = null, tagged=false;
-  if (cand.length >= 2 && R() < 0.7) {
-    vt = R() < 0.5 ? "ipsec" : "l2tp"; tagged=R()<0.75;
-    [...cand].sort(() => R() - 0.5).slice(0, 2).forEach((c, w) => {
-      const sd = -S2(c.i), lan = `192.168.${10 + n}`, d = addDev("wa", X(c.i), Y(c.i) + sd * 95), N = { d, k: "wa", i: n + w, lan, nb: [], at: c, cfg: "bridge ieee enable;bridge irb enable;int GigaEthernet1.0;bridge ieee 1;no shut;exit;" };
-      if(tagged)N.cfg="bridge ieee enable;int VLAN1;bridge ieee 2;no shut;exit;int VLAN2;bridge ieee 3;no shut;exit;int VLAN11;bridge ieee 2;no shut;exit;int VLAN12;bridge ieee 3;no shut;exit;int GigaEthernet1.0;vlan-type port VLAN1 port 1;vlan-type port VLAN2 port 2;no shut;exit;";
-      [1, -1].forEach((sg, j) => {
-        const q = pc(d.x + sg * 65, d.y + sd * 60, tagged&&j?"192.168.60":lan, tagged?w:w*2+j);
-        q.gw = "";
-        mkLink(q.id, d.id);
-      });
-      wire(c, N);
-      was.push(N);
-    });
-  }
-  const all = [...nodes, ...was], proto = pick(["static", "ospf", "rip"]);
-  const hops = (X2) => {
-    const m = /* @__PURE__ */ new Map([[X2, null]]), q = [];
-    X2.nb.forEach((e) => {
-      if (!m.has(e.to)) {
-        m.set(e.to, e.ip);
-        q.push(e.to);
-      }
-    });
-    while (q.length) {
-      const u = q.shift();
-      u.nb.forEach((e) => {
-        if (!m.has(e.to)) {
-          m.set(e.to, m.get(u));
-          q.push(e.to);
-        }
-      });
-    }
-    return m;
-  };
-  all.forEach((N) => {
-    let r = "";
-    if (N.k === "wa") {
-      r = `ip route default ${N.nb[0].ip};`;
-      const o = was.find((x) => x !== N);
-      const lb = (x) => `172.16.24.${x.i - n + 1}`;
-      r += vt === "ipsec" ? `int loopback0.0;ip address ${lb(N)}/32;exit;` + ipsecCfg(N.myIp, o.myIp, lb(N), lb(o)) + `int l2tp0;l2tp source loopback0.0;l2tp peer ${lb(o)};l2tp encapsulation l2tpv3;timeout 60;bridge ieee 1;exit;led vpn l2tp;` : `int l2tp0;l2tp source GigaEthernet0.0;l2tp peer ${o.myIp};l2tp encapsulation l2tpv3;bridge ieee 1;exit;led vpn l2tp;`;
-      if(tagged)r=r.replace("bridge ieee 1;exit;led vpn l2tp;","vlan-type tagged VLAN11 tag-id 10;vlan-type tagged VLAN12 tag-id 20;no shut;exit;led vpn l2tp;");
-      if(vt==="ipsec")r=r.replace("led vpn l2tp;","led vpn ipsec;");
-    } else if (proto === "static") {
-      const m = hops(N);
-      nodes.forEach((Y2) => {
-        if (Y2 !== N) {r += `ip route ${Y2.lan}.0 255.255.255.0 ${m.get(Y2)};`;if(Y2.lan2)r+=`ip route ${Y2.lan2}.0 255.255.255.0 ${m.get(Y2)};`;}
-      });
-      was.forEach((W) => {
-        if (W.at !== N) r += `ip route ${W.sub} 255.255.255.252 ${m.get(W.at)};`;
-      });
-    } else if (proto === "ospf") r = "router ospf 1;network 192.168.0.0 0.0.255.255 area 0;";
-    else r = `router rip;version 2;no auto-summary;network ${N.lan}.0;${N.lan2?`network ${N.lan2}.0;`:""}` + (N.subs || []).map((s) => `network ${s};`).join("");
-    sc(N.d, "en;conf t;" + N.cfg + r + "end");
-  });
-  if(tagged) $("msg").textContent="";
-  const cnt = (k) => all.filter((x) => x.k === k).length, tg = `${nodes[n - 1].lan}.10`;
-  sel = nodes[0].d.id;
-  draw();
-  panel();
-  $("msg").textContent = `\u30E9\u30F3\u30C0\u30E0\u751F\u6210: \u30EB\u30FC\u30BF\u30FC${cnt("rt")}\u53F0 / L3\u30B9\u30A4\u30C3\u30C1${cnt("l3")}\u53F0 / VPN${cnt("wa")}\u53F0 (${proto === "static" ? "\u30B9\u30BF\u30C6\u30A3\u30C3\u30AF" : proto.toUpperCase()})\u3002PC1 \u304B\u3089 ${tg} \u306B Ping \u3057\u3066\u307F\u307E\u3057\u3087\u3046\u3002` + (vt ? ` VPN(${vt === "ipsec" ? "L2TPv3 over IPsec" : "L2TPv3+bridge ieee"}): VPN\u306EPC\u304B\u3089 ${was[0].lan}.${tagged?11:12} \u306BPing\u3001VPN\u3067 ${vt === "ipsec" ? "show vpn / show l2tp" : "show l2tp"}\u3002` : "") + (tagged?" / VPN VLAN Tag 10・20（異なるVLAN間は分離）":"");
+  const family=randomBag.shift();lastRandomFamily=family;
+  const plan=buildRandomScenario(family);
+  sel=plan.focus.id;cfgV++;draw();panel();
+  const check=plan.checks.find(c=>c.ok),blocked=plan.checks.find(c=>!c.ok);
+  $("msg").textContent="ランダム："+plan.title+"｜"+devs.length+"台"+
+    (check?"｜"+check.a.name+" → "+check.b.ifs[0].ip+" Ping成功":"")+
+    (blocked?"｜"+blocked.a.name+" → "+blocked.b.ifs[0].ip+" は遮断（"+plan.blockReason+"）":"");
+  return plan;
 }
+function buildRandomScenario(family){
+  devs=[];links=[];nid=1;sel=null;lf=null;mode="sel";
+  const R=Math.random,pick=a=>a[Math.floor(R()*a.length)],int=(a,b)=>a+Math.floor(R()*(b-a+1));
+  const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=int(0,i);[a[i],a[j]]=[a[j],a[i]];}return a;};
+  const mask24="255.255.255.0",mask30="255.255.255.252";
+  const base=int(10,75),transit=int(100,165),host=int(10,70);
+  const lan=n=>"192.168."+(base+n),wan=n=>"192.168."+(transit+n);
+  const pcs=[],checks=[],check=(a,b,ok=true)=>{checks.push({a,b,ok});};
+  const pc=(x,y,sub,offset=0,gw="")=>{const d=addDev("pc",x,y);d.ifs[0].ip=sub+"."+(host+offset);d.ifs[0].mask=mask24;d.gw=gw;pcs.push(d);return d;};
+  const cmd=(d,s)=>sc(d,"en;conf t;"+s.split(";").filter(x=>x.trim()).join(";")+";end");
+  const link=(a,b,ia,ib)=>{if(!mkLink(a.id,b.id,ia,ib))throw Error("ランダム構成：接続ポート不足");};
+  const node=(kind,x,y)=>({d:addDev(kind,x,y),cfg:kind==="l3"?["ip routing"]:[],ports:0,nets:[],dynamic:{rip:[],ospf:[]}});
+  const ipIf=(n,p,ip,mask)=>{n.cfg.push("int g0/"+p,...(n.d.l3?["no switchport"]:[]),"ip address "+ip+" "+mask,"no shut","exit");};
+  const attachNet=(n,sub,bits)=>n.nets.push({ip:sub+".0",bits});
+  function core(nodes,protocols){
+    const edges=[];
+    for(let i=0;i<nodes.length-1;i++){
+      const a=nodes[i],b=nodes[i+1],sub=wan(i),pa=a.ports++,pb=b.ports++;
+      link(a.d,b.d,pa,pb);ipIf(a,pa,sub+".1",mask30);ipIf(b,pb,sub+".2",mask30);
+      attachNet(a,sub,30);attachNet(b,sub,30);
+      const p=protocols[i],edge={a,b,sub,p,pa,pb};edges.push(edge);
+      if(p!=="static"){a.dynamic[p].push(sub);b.dynamic[p].push(sub);}
+    }
+    return edges;
+  }
+  function finishCore(nodes,edges){
+    const prefix=n=>n.ip+"/"+n.bits;
+    edges.forEach((e,i)=>{
+      if(e.p!=="static")return;
+      const addRoutes=(n,targets,hop)=>{
+        const seen=new Set(n.nets.map(prefix));
+        targets.flatMap(t=>t.nets).forEach(v=>{const k=prefix(v);if(seen.has(k))return;seen.add(k);n.cfg.push("ip route "+v.ip+" "+(v.bits===30?mask30:mask24)+" "+hop);});
+      };
+      addRoutes(e.a,nodes.slice(i+1),e.sub+".2");addRoutes(e.b,nodes.slice(0,i+1),e.sub+".1");
+    });
+    nodes.forEach(n=>{
+      const rip=n.dynamic.rip.length>0,ospf=n.dynamic.ospf.length>0;
+      const access=n.nets.filter(v=>!edges.some(e=>e.sub+".0"===v.ip));
+      if(rip){n.cfg.push("router rip","version 2","no auto-summary",...n.dynamic.rip.map(s=>"network "+s+".0"),...access.map(v=>"network "+v.ip),"redistribute connected","redistribute static");if(ospf)n.cfg.push("redistribute ospf 1 metric 1");n.cfg.push("exit");}
+      if(ospf){n.cfg.push("router ospf 1",...n.dynamic.ospf.map(s=>"network "+s+".0 0.0.0.3 area 0"),...access.map(v=>"network "+v.ip+" 0.0.0."+(v.bits===30?3:255)+" area 0"),"redistribute connected subnets","redistribute static subnets");if(rip)n.cfg.push("redistribute rip subnets");n.cfg.push("exit");}
+      cmd(n.d,n.cfg.join(";"));
+    });
+  }
+  const taggedConfig=(vl,tag,group,port)=>[
+    "int VLAN"+vl,"no ip address","bridge ieee "+group,"no shut","exit",
+    "int VLAN"+(vl+10),"no ip address","bridge ieee "+group,"no shut","exit",
+    "int GigaEthernet1.0","no ip address","vlan-type port VLAN"+vl+" port "+port,"no shut","exit"
+  ].join(";")+";";
+  const plainLAN="int GigaEthernet1.0;no ip address;bridge ieee 1;no shut;exit;";
+  const bridge="bridge ieee enable;bridge ieee aging-time 60;";
+  const l2=(idx,src,peer,tail,name)=>"int L2TP"+idx+";l2tp encapsulation l2tpv3;l2tp timeout 60;l2tp hostname "+name+";l2tp source "+src+";l2tp peer "+peer+";"+tail+";no shut;exit;";
+  const taggedTail=(vl,tag)=>"vlan-type tagged VLAN"+(vl+10)+" tag-id "+tag;
+  const tag=int(2,8)*10;
+  if(["routed","redistribution","acl"].includes(family)){
+    const n=family==="redistribution"?4:int(2,4);
+    const protocols=family==="redistribution"?shuffle(["static","rip","ospf"]):Array(n-1).fill(pick(["static","rip","ospf"]));
+    const nodes=Array.from({length:n},(_,i)=>node(i===0?"l3":i===n-1?"rt":pick(["rt","l3"]),150+i*500/(n-1),220));
+    const left=nodes[0],right=nodes[n-1],sw=addDev("sw",150,111),v=int(10,24),v2=v+int(2,9);
+    const a=pc(58,43,lan(0),0,lan(0)+".1"),b=pc(242,43,lan(1),1,lan(1)+".1"),c=pc(745,345,lan(2),2,lan(2)+".1");
+    const trunk="switchport mode trunk;switchport trunk allowed vlan "+v+","+v2+";no shut;exit;";
+    const lp=left.ports++;link(left.d,sw,lp,0);link(sw,a,1,0);link(sw,b,2,0);
+    left.cfg.push("vlan "+v,"exit","vlan "+v2,"exit","int g0/"+lp,trunk,
+      "int vlan "+v,"ip address "+lan(0)+".1 "+mask24,"no shut","exit",
+      "int vlan "+v2,"ip address "+lan(1)+".1 "+mask24,"no shut","exit");
+    attachNet(left,lan(0),24);attachNet(left,lan(1),24);
+    cmd(sw,"vlan "+v+";exit;vlan "+v2+";exit;int g0/0;"+trunk+"int g0/1;switchport mode access;switchport access vlan "+v+";no shut;exit;int g0/2;switchport mode access;switchport access vlan "+v2+";no shut;exit");
+    const rp=right.ports++;link(right.d,c,rp,0);ipIf(right,rp,lan(2)+".1",mask24);attachNet(right,lan(2),24);
+    if(n>2&&R()<0.6){const m=nodes[1],q=pc(m.d.x,345,lan(3),3,lan(3)+".1"),p=m.ports++;link(m.d,q,p,0);ipIf(m,p,lan(3)+".1",mask24);attachNet(m,lan(3),24);check(q,c);}
+    const edges=core(nodes,protocols);
+    if(family==="acl"){
+      const id=101;right.cfg.push("access-list "+id+" deny icmp host "+a.ifs[0].ip+" host "+c.ifs[0].ip,"access-list "+id+" permit ip any any","int g0/"+rp,"ip access-group "+id+" out","exit");check(a,c,false);
+    }else check(a,c);
+    check(b,c);check(a,b);finishCore(nodes,edges);
+    return {family,title:"VLANトランク・SVI / "+protocols.map(p=>p.toUpperCase()).join(" → ")+(family==="acl"?" / ACL":family==="redistribution"?" / 再配送":""),focus:left.d,checks,blockReason:"ACL"};
+  }
+  if(family==="lte"||family==="lte-tagged"||family==="lte-filter"){
+    const tagged=family==="lte-tagged",a=addDev("wa",190,220),x=addDev("lte",325,220),y=addDev("lte",475,220),b=addDev("wa",610,220);
+    const p1=pc(50,tagged?95:220,lan(0)),p2=pc(750,tagged?95:220,lan(0),1);link(p1,a,0,21);link(a,x,20,80);link(y,b,80,20);link(b,p2,21,0);check(p1,p2,family!=="lte-filter");
+    if(tagged){const p3=pc(50,345,lan(1)),p4=pc(750,345,lan(1),1);link(p3,a,0,22);link(b,p4,22,0);check(p3,p4);check(p1,p4,false);}
+    // Both LTE access segments are isolated; the WAN address may safely be reused.
+    const wanA="192.168.1."+int(82,90),wanB=R()<0.5?wanA:"192.168.1."+int(91,98),loA="172.16.24."+int(10,80),loB="172.16.24."+int(90,150),psk="training-"+int(1000,9999);
+    const mobile=(d,ip,local,remote)=>cmd(d,bridge+"int GigaEthernet0.0;ip address "+ip+"/24;no shut;exit;"+(tagged?taggedConfig(1,tag,2,1)+taggedConfig(2,tag+10,3,2):plainLAN)+"int Loopback0.0;ip address "+local+"/32;no shut;exit;"+l2(0,"Loopback0.0",remote,tagged?taggedTail(1,tag)+";"+taggedTail(2,tag+10):"bridge ieee 1 port-protected;bridge ip tcp adjust-mss 1312",d.name)+"ip route "+remote+"/32 "+LTE_LAN1_IP+";led vpn l2tp");
+    mobile(a,wanA,loA,loB);mobile(b,wanB,loB,loA);
+    const setup=(d,other,local,remote,gw)=>Object.assign(d.lte,{vpnEnabled:true,ipsecEnabled:true,gateway:other.lte.sim,local,remote,psk,routeEnabled:true,routeDest:local,routeGw:gw});
+    setup(x,y,loA,loB,wanA);setup(y,x,loB,loA,wanB);
+    if(family==="lte-filter")Object.assign(x.lte,{filterEnabled:true,filterIf:"LTE",filterProto:"ESP",filterAction:"DROP",filterSrc:y.lte.sim,filterSrcMask:"255.255.255.255",filterDst:x.lte.sim,filterDstMask:"255.255.255.255"});
+    return {family,title:"LTE / IPsec・IKE / L2TPv3 "+(tagged?"/ VLANタグ分離":family==="lte-filter"?"/ IPフィルター（遮断演習）":"（直接ブリッジ）"),focus:x,checks,blockReason:family==="lte-filter"?"LTE IPフィルター":"VLAN分離"};
+  }
+  // Wired VPN: random routed underlay, with direct bridge, tagged VLANs, or two hub tunnels.
+  const multi=family==="multi",tagged=family==="tagged"||multi;
+  const secure=family==="ipsec"||multi||family==="tagged"&&R()<0.5;
+  const n=int(2,3),protocols=R()<0.35&&n===3?shuffle(["rip","ospf"]):Array(n-1).fill(pick(["static","rip","ospf"]));
+  const nodes=Array.from({length:n},(_,i)=>node(i===n-1?"l3":"rt",255+i*290/(n-1),220));
+  const a=addDev("wa",135,220),b=addDev("wa",665,multi?115:220),c=multi?addDev("wa",665,325):null;
+  const p1=pc(45,tagged?95:220,lan(0)),p2=pc(755,multi?70:tagged?95:220,lan(0),1);
+  link(p1,a,0,21);link(b,p2,21,0);check(p1,p2);
+  if(tagged){const p3=pc(45,345,lan(1)),p4=pc(755,multi?375:345,lan(1),1);link(p3,a,0,22);link(c||b,p4,c?21:22,0);check(p3,p4);check(p1,p4,false);}
+  const uplink=(d,N,ix)=>{const sub=wan(10+ix),port=N.ports++;link(N.d,d,port,20);ipIf(N,port,sub+".1",mask30);attachNet(N,sub,30);return {d,ip:sub+".2",gw:sub+".1",lo:"172.16.24."+(host+ix)};};
+  const A=uplink(a,nodes[0],0),B=uplink(b,nodes[n-1],1),C=c?uplink(c,nodes[n-1],2):null;
+  const edges=core(nodes,protocols);
+  const secret="training-"+int(1000,9999);
+  const setWan=w=>bridge+"int GigaEthernet0.0;ip address "+w.ip+"/30;no shut;exit;ip route default "+w.gw+";"+(secure?"int Loopback0.0;ip address "+w.lo+"/32;no shut;exit;":"");
+  const makeTunnel=(w,o,index,tail)=> (secure?ipsecCfg(w.ip,o.ip,w.lo,o.lo,secret).replace(/IPsec0/g,"IPsec"+index):"")+l2(index,secure?"Loopback0.0":"GigaEthernet0.0",secure?o.lo:o.ip,tail,w.d.name);
+  const led="led vpn "+(secure?"ipsec":"l2tp");
+  if(multi){
+    cmd(a,setWan(A)+taggedConfig(1,tag,2,1)+taggedConfig(2,tag+10,3,2)+makeTunnel(A,B,0,taggedTail(1,tag))+makeTunnel(A,C,1,taggedTail(2,tag+10))+led);
+    cmd(b,setWan(B)+taggedConfig(1,tag,2,1)+makeTunnel(B,A,0,taggedTail(1,tag))+led);
+    cmd(c,setWan(C)+taggedConfig(2,tag+10,3,1)+makeTunnel(C,A,0,taggedTail(2,tag+10))+led);
+  }else{
+    const lc=tagged?taggedConfig(1,tag,2,1)+taggedConfig(2,tag+10,3,2):plainLAN;
+    const tail=tagged?taggedTail(1,tag)+";"+taggedTail(2,tag+10):"bridge ieee 1;bridge ip tcp adjust-mss 1312";
+    cmd(a,setWan(A)+lc+makeTunnel(A,B,0,tail)+led);cmd(b,setWan(B)+lc+makeTunnel(B,A,0,tail)+led);
+  }
+  finishCore(nodes,edges);
+  return {family,title:protocols.map(p=>p.toUpperCase()).join(" → ")+" / L2TPv3"+(secure?" over IPsec・IKE":"")+(multi?" / 一対多":tagged?" / VLANタグ分離":""),focus:a,checks,blockReason:"VLAN分離"};
+}
+
 function sampleL3() {
   devs=[];links=[];nid=1;mode="sel";lf=null;
   const P=(x,y,ip,gw)=>{const d=addDev("pc",x,y);d.ifs[0].ip=ip;d.gw=gw;return d;};
