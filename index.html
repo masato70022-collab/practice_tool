@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build: v97 -->
+<!-- build: v98 -->
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>システム練成ツール</title>
@@ -153,7 +153,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 .lte-state.up{color:var(--ok);border-color:var(--ok)}
 .lte-status{font-size:12px;line-height:1.5;padding:7px 10px;border-left:3px solid var(--line);background:var(--bg);overflow-wrap:anywhere}
 .lte-status.up{border-left-color:var(--ok)}
-.lte-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:7px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.lte-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:7px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
 .lte-tabs button{padding:7px 4px;min-height:42px;font-size:12px;white-space:normal;line-height:1.35;border-radius:7px}
 .lte-tabs button.on{background:var(--acc);color:white;border-color:var(--acc);font-weight:700}
 .lte-workspace{min-width:0}
@@ -217,7 +217,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
-<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">v97</span><small>IOS風CLI / スタティック・RIP・OSPF・再配送・ACL</small></div><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></header>
+<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">v98</span><small>IOS風CLI / スタティック・RIP・OSPF・再配送・ACL</small></div><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></header>
 <div class="wrap"><div id="networkPane"><div id="mobileActions"><button id="mobileTools">機器・サンプル</button><button id="mobileFit">全体表示</button><button id="mobileFiles">保存・読込</button></div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
 <div id="linkDetail" hidden style="border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:12px;position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;box-shadow:0 6px 24px rgba(0,0,0,.35);margin:0;font-size:14px;"></div><div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで機器と接続ポートを順に選択します。</div></div>
 <div class="box" id="pn">機器をクリックして選択</div></div>
@@ -2665,28 +2665,27 @@ function ltePanel(d,p){
   const S=(key,label,options,help="")=>F(key,label,"select",options,help), C=(key,label)=>F(key,label,"checkbox"), N=(key,label,help="")=>F(key,label,"number",[],help);
   const R=(key,label,options)=>F(key,label,"radio",options);
   const sections=[
-    {label:"基本・LAN1",cards:[{title:"本体・LAN1固定設定",blocks:[{fields:[
+    {key:"address",label:"本体アドレス",cards:[{title:"本体・LAN1固定設定",blocks:[{fields:[
       F("sim","本体（SIM）アドレス","readonly",[],"個体ごとに異なる設定済みアドレス"),F("lanIp","LAN1 IPアドレス","readonly",[],"全LTE機材共通・変更不可"),F("lanMask","LAN1 サブネットマスク","readonly",[],"全LTE機材共通・変更不可")
     ]}]}]},
-    {label:"VPN / IPsec",cards:[
+    {key:"vpn",label:"VPN",cards:[
       {title:"タイプ設定",blocks:[{fields:[S("vpnType","VPN接続",["IPsec"]),C("vpnEnabled","VPN有効")]}]},
       {title:"IPsec1設定（LTE）",blocks:[{fields:[
         C("ipsecEnabled","IPsec1（LTE）有効"),S("iface","インターフェース設定",["LTE"]),S("tunnel","トンネルモード",["ESP"]),F("gateway","ゲートウェイIPアドレス","ip",[],"対向LTEのSIMアドレス"),
         S("localType","自局IPアドレスタイプ",["Single Address"]),F("local","自局IPアドレス","ip",[],"自局側モバイルルーターのLoopback"),
         S("remoteType","対向局IPアドレスタイプ",["Single Address"]),F("remote","対向局IPアドレス","ip",[],"対向側モバイルルーターのLoopback"),S("keyManagement","キー管理方式",["IKE"])
-      ]}]}
-    ]},
-    {label:"IKE設定",cards:[{title:"IKE1設定（LTE）",blocks:[
+      ]}]},
+      {title:"IKE1設定（LTE）",blocks:[
       {fields:[S("auth","認証方式",["Pre-Shared"]),F("psk","事前共有キー","password"),C("pfs","PFS方式"),N("dpd","DPDインターバル","0～65535 秒"),S("rekey","キー再生成",["On","Off"]),S("idType","Id type",["None","IP Address"])]},
       {heading:"Phase 1",fields:[S("ikeMode","モード",["Main","Aggressive"]),S("ikeEnc","暗号化アルゴリズム",["AES256","AES192","AES128","3DES"]),S("ikeAuth","認証アルゴリズム",["MD5","SHA1","SHA256"]),S("ikeDh","Diffie-Hellman交換",["768","1024","1536","2048"]),N("ikeLife","ISAKMP SA生存時間","秒")]},
       {heading:"Phase 2",fields:[S("espEnc","暗号化アルゴリズム",["AES256","AES192","AES128","3DES"]),S("espAuth","認証アルゴリズム",["MD5","SHA1","SHA256"]),S("espDh","Diffie-Hellman交換",["768","1024","1536","2048"]),N("espLife","IPsec SA生存時間","秒")]}
     ]}]},
-    {label:"ルーティング",cards:[{title:"ルーティング設定",blocks:[{fields:[
+    {key:"routing",label:"静的ルーティング",cards:[{title:"静的ルーティング設定",blocks:[{fields:[
       C("routeEnabled","静的ルーティング有効"),F("routeDest","宛先IPアドレス","ip",[],"自局側モバイルルーターのLoopback"),F("routeMask","宛先サブネットマスク","mask"),
       S("routeIf","宛先インターフェース",["LAN"]),F("routeGw","ゲートウェイIPアドレス","ip",[],"接続するモバイルルーターのWANアドレス"),N("metric","メトリック値")
     ]}]}]},
-    {label:"ポリシー",cards:[{title:"ポリシー設定",blocks:[{fields:[R("policy","ポリシー",[["DROP","DROP"],["ACCEPT","ACCEPT"]])]}]}]},
-    {label:"IPフィルター",cards:[{title:"IPフィルター設定",blocks:[{fields:[
+    {key:"filter",label:"IPフィルター",cards:[{title:"ポリシー設定",blocks:[{fields:[R("policy","ポリシー",[["DROP","DROP"],["ACCEPT","ACCEPT"]])]}]},
+      {title:"IPフィルター設定",blocks:[{fields:[
       R("filterEnabled","IPフィルター有効",[[false,"無効"],[true,"有効"]]),S("filterIf","入力インターフェース",["LTE","LAN"]),S("filterAction","ポリシー",["ACCEPT","DROP"]),F("filterName","フィルター名"),
       S("filterProto","プロトコル",["ANY","ESP","TCP","UDP","ICMP"]),F("filterSrc","送信元IPアドレス","ip"),F("filterSrcMask","送信元サブネットマスク","mask"),F("filterDst","宛先IPアドレス","ip"),F("filterDstMask","宛先サブネットマスク","mask"),F("filterSport","送信元ポート","text",[],"ポート番号 または 範囲"),F("filterDport","宛先ポート","text",[],"ポート番号 または 範囲")
     ]}]}]}
@@ -2703,7 +2702,7 @@ function ltePanel(d,p){
   const workspace=el("div","lte-workspace");root.appendChild(workspace);
   const panes=[],buttons=[];
   const readValue=key=>key==="lanIp"?d.ifs[80].ip:key==="lanMask"?d.ifs[80].mask:c[key];
-  function activate(index){d.lteTab=index;panes.forEach((x,i)=>x.hidden=i!==index);buttons.forEach((b,i)=>{b.classList.toggle("on",i===index);b.setAttribute("aria-pressed",String(i===index));});}
+  function activate(index){d.lteTab=sections[index].key;panes.forEach((x,i)=>x.hidden=i!==index);buttons.forEach((b,i)=>{b.classList.toggle("on",i===index);b.setAttribute("aria-pressed",String(i===index));});}
   sections.forEach((section,index)=>{
     const button=el("button","",section.label);button.type="button";button.onclick=()=>activate(index);tabs.appendChild(button);buttons.push(button);
     const pane=el("section","lte-page");workspace.appendChild(pane);panes.push(pane);
@@ -2756,7 +2755,8 @@ function ltePanel(d,p){
     });
   });
   const note=el("div","lte-note","練成用設定画面（IPsecのみ）。SIMは設定済みです。SAタイマー・DPD・再生成、LANフィルターおよびTCP/UDPポートの通信判定は未実装です。");root.appendChild(note);
-  activate(Math.min(sections.length-1,Math.max(0,Number(d.lteTab)||0)));
+  const savedTab=typeof d.lteTab==="number"?["address","vpn","vpn","routing","filter","filter"][d.lteTab]:d.lteTab;
+  activate(Math.max(0,sections.findIndex(s=>s.key===savedTab)));
 }
 function panel() {
   const d = get(sel), p = $("pn");
