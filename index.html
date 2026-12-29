@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build: v95 -->
+<!-- build: v96 -->
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>システム練成ツール</title>
@@ -217,7 +217,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
-<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">v95</span><small>IOS風CLI / スタティック・RIP・OSPF・再配送・ACL</small></div><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></header>
+<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">v96</span><small>IOS風CLI / スタティック・RIP・OSPF・再配送・ACL</small></div><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></header>
 <div class="wrap"><div id="networkPane"><div id="mobileActions"><button id="mobileTools">機器・サンプル</button><button id="mobileFit">全体表示</button><button id="mobileFiles">保存・読込</button></div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
 <div id="linkDetail" hidden style="border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:12px;position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;box-shadow:0 6px 24px rgba(0,0,0,.35);margin:0;font-size:14px;"></div><div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで機器と接続ポートを順に選択します。</div></div>
 <div class="box" id="pn">機器をクリックして選択</div></div>
@@ -263,7 +263,8 @@ for (let v = 0; v < 10; v++) {
 }
 IF[20] = "GigaEthernet0.0";
 IF[999] = "GigaEthernet1.0";
-IF[80]="LTE-LAN";
+IF[80]="LAN1";
+const LTE_LAN1_IP="192.168.1.81", LTE_LAN1_MASK="255.255.255.0";
 IF[100]="VLAN0";
 for (let v = 0; v < 4; v++) IF[21 + v] = "LAN" + (v + 1);
 for (let v = 0; v < 4; v++) IF[70 + v] = "IPsec" + v;
@@ -281,7 +282,7 @@ function addDev(t, x, y) {
       auth:"Pre-Shared",psk:"",pfs:false,dpd:0,rekey:"On",idType:"None",ikeMode:"Main",ikeEnc:"AES256",ikeAuth:"MD5",ikeDh:"768",ikeLife:60,espEnc:"AES256",espAuth:"MD5",espDh:"768",espLife:60,
       routeEnabled:false,routeDest:"",routeMask:"255.255.255.255",routeIf:"LAN",routeGw:"",metric:1,policy:"ACCEPT",filterEnabled:false,filterIf:"LTE",filterAction:"ACCEPT",filterName:"",filterProto:"ANY",filterSrc:"",filterSrcMask:"255.255.255.255",filterDst:"",filterDstMask:"255.255.255.255",filterSport:"",filterDport:""
     }};
-    d.ifs[80]={ip:"",mask:"255.255.255.252",up:1,acl:{}};devs.push(d);return d;
+    d.ifs[80]={ip:LTE_LAN1_IP,mask:LTE_LAN1_MASK,up:1,acl:{}};devs.push(d);return d;
   }
   if (l3 || wa) t = "rt";
   const c = devs.filter((e) => e.t === t && !!e.l3 === l3 && !!e.wa === wa).length + 1, d = { id: nid++, t, l3, wa, x, y, name: (wa ? "VPN" : l3 ? "L3SW" : { pc: "PC", sw: "SW", rt: "R" }[t]) + c, out: [], mode: "u", ifs: [] };
@@ -779,6 +780,8 @@ function fwd(s, dip, sip, dep = 0, underlay=false,active=true) {
         const target=lteLanTarget(cur2);
         if(!target)return {err:cur2.name+": LAN static route missing",path,hops};
         oi=80;nh=c.routeGw;
+      }else if(ok(cur2.ifs[80])&&NET(dip,LTE_LAN1_MASK)===NET(LTE_LAN1_IP,LTE_LAN1_MASK)){
+        oi=80;nh=dip;
       }else{
         if(underlay||dip!==c.remote||sip!==c.local)return {err:cur2.name+": IPsec selector mismatch",path,hops};
         const t=lteTunnel(cur2);
@@ -822,7 +825,7 @@ function fwd(s, dip, sip, dep = 0, underlay=false,active=true) {
     if (!e) return { err: cur2.name + ": ARP\u5931\u6557 " + nh, path, hops };
     if (e.d.t === "rt" && !acl(e.d, e.i, "in", sip, dip)) return { err: e.d.name + " " + IF[e.i] + " inACL\u3067\u62D2\u5426", path: [...path, ...e.path.slice(1)], hops };
     path.push(...e.path.slice(1));
-    hops.push({ n: e.d.name, ip: e.d.ifs[e.i].ip });
+    hops.push({ n: e.d.name, ip: e.d.ifs[e.i].ip, id:e.d.id });
     cur2 = e.d;
   }
   return { err: "TTL expired", path, hops };
@@ -833,7 +836,7 @@ const say = (d, t) => {
 };
 function doPing(d, ip) {
   if (!V(ip)) return "% Unrecognized host or address";
-  const f = fwd(d, ip), dst = devs.find((x) => owns(x, ip)), r = f.ok && fwd(dst, f.sip, ip);
+  const f = fwd(d, ip), dst = f.ok && get(f.path[f.path.length-1]), r = f.ok && fwd(dst, f.sip, ip);
   say(d, "Sending 5, 100-byte ICMP Echos to " + ip + ":");
   if (f.ok && r.ok) {
     say(d, "!!!!!");
@@ -1964,7 +1967,7 @@ function pcx(d,v){
  if(c==="ping"||c==="tracert"||c==="traceroute"){
    const ip=t[t.length-1];
    if(!V(ip)){say(d,"Usage: "+(c==="ping"?"ping":"tracert")+" IPv4-address");return;}
-   const x=fwd(d,ip),dst=devs.find(y=>owns(y,ip)),back=x.ok&&dst&&fwd(dst,x.sip,ip);
+   const x=fwd(d,ip),dst=x.ok&&get(x.path[x.path.length-1]),back=x.ok&&dst&&fwd(dst,x.sip,ip);
    if(c==="ping"){
      say(d,"\nPinging "+ip+" with 32 bytes of data:");
      for(let i=0;i<4;i++)say(d,x.ok&&back?.ok?"Reply from "+ip+": bytes=32 time<1ms TTL="+Math.max(1,128-Math.max(0,x.hops.length-1)):"Request timed out.");
@@ -1976,7 +1979,7 @@ function pcx(d,v){
    const hops=x.hops.slice(0,30);
    if(x.ok&&!hops.length)hops.push({ip});
    hops.forEach((h,i)=>{
-     const target=devs.find(y=>owns(y,h.ip)),reply=target&&fwd(target,x.sip||f.ip,h.ip);
+     const target=h.id!=null?get(h.id):devs.find(y=>owns(y,h.ip)),reply=target&&fwd(target,x.sip||f.ip,h.ip);
      say(d,String(i+1).padStart(3)+(reply?.ok?"    <1 ms    <1 ms    <1 ms    "+h.ip:"        *        *        *     Request timed out."));
    });
    if(!x.ok&&hops.length<30)say(d,String(hops.length+1).padStart(3)+"        *        *        *     Request timed out. ["+x.err+"]");
@@ -2211,6 +2214,20 @@ function decodeTopology(raw) {
     ids.set(d.id,d);
   }
   for(const l of x.links) if(!l || !ids.has(l.a) || !ids.has(l.b) || l.a===l.b || !Number.isInteger(l.ia) || !Number.isInteger(l.ib) || !ids.get(l.a).ifs[l.ia] || !ids.get(l.b).ifs[l.ib]) throw Error("接続情報が不正です");
+  // Enforce fixed LAN1 on reload/import. Migrate the previous sample's directly connected WAN values only.
+  for(const d of x.devs.filter(d=>d.t==="lte")){
+    const lan=d.ifs[80],oldIp=lan.ip,oldMask=lan.mask;
+    const oldWan=oldIp==="192.168.1.81"?"192.168.1.82":oldIp==="192.168.1.85"?"192.168.1.86":null;
+    if(oldWan&&oldMask==="255.255.255.252"){
+      for(const l of x.links){
+        const wa=l.a===d.id&&l.ia===80&&l.ib===20?ids.get(l.b):l.b===d.id&&l.ib===80&&l.ia===20?ids.get(l.a):null;
+        if(!wa?.wa)continue;
+        const migrate=w=>{if(w?.ifs?.[20]?.ip===oldWan&&w.ifs[20].mask===oldMask){w.ifs[20].mask=LTE_LAN1_MASK;for(const s of w.st||[])if(s.nh===oldIp)s.nh=LTE_LAN1_IP;}};
+        migrate(wa);migrate(wa.startup);
+      }
+    }
+    lan.ip=LTE_LAN1_IP;lan.mask=LTE_LAN1_MASK;lan.up=1;
+  }
   x.nid=Math.max(1,...x.devs.map(d=>d.id+1),Number.isSafeInteger(x.nid)?x.nid:1);
   x.sel=ids.has(x.sel)?x.sel:null;
   return x;
@@ -2429,7 +2446,7 @@ function drawGeometry(state) {
     if(d.t==="lte"){
       const lan=d.ifs[80],sim=d.lte?.sim;
       const simLabel="SIM "+(V(sim)?sim:"未設定");
-      const lanLabel="LAN "+(lan&&V(lan.ip)&&cmask(lan.mask)?lan.ip+"/"+B(lan.mask):"未設定");
+      const lanLabel="LAN1 "+(lan&&V(lan.ip)&&cmask(lan.mask)?lan.ip+"/"+B(lan.mask):"未設定");
       const labels=[{text:simLabel,color:"#07867d"},{text:lanLabel,color:acc}];
       // Keep the address labels readable even when the device is near an edge.
       const above=d.y+64>436,firstY=above?d.y-47:d.y+46;
@@ -2622,8 +2639,8 @@ function ltePanel(d,p){
   const S=(key,label,options,help="")=>F(key,label,"select",options,help), C=(key,label)=>F(key,label,"checkbox"), N=(key,label,help="")=>F(key,label,"number",[],help);
   const R=(key,label,options)=>F(key,label,"radio",options);
   const sections=[
-    {label:"基本・LAN",cards:[{title:"LAN設定",blocks:[{fields:[
-      F("sim","SIMアドレス","readonly",[],"SIM設定済み・変更不可"),F("lanIp","LAN IPアドレス","ip"),F("lanMask","LAN サブネットマスク","mask")
+    {label:"基本・LAN1",cards:[{title:"本体・LAN1固定設定",blocks:[{fields:[
+      F("sim","本体（SIM）アドレス","readonly",[],"個体ごとに異なる設定済みアドレス"),F("lanIp","LAN1 IPアドレス","readonly",[],"全LTE機材共通・変更不可"),F("lanMask","LAN1 サブネットマスク","readonly",[],"全LTE機材共通・変更不可")
     ]}]}]},
     {label:"VPN / IPsec",cards:[
       {title:"タイプ設定",blocks:[{fields:[S("vpnType","VPN接続",["IPsec"]),C("vpnEnabled","VPN有効")]}]},
@@ -2693,6 +2710,7 @@ function ltePanel(d,p){
           write(readValue(spec.key));if(spec.help)control.appendChild(el("small","lte-help",spec.help));inputs.push({spec,input,read,write});
         });
       });
+      if(inputs.every(({spec})=>spec.kind==="readonly")){form.onsubmit=e=>e.preventDefault();return;}
       const actions=el("div","lte-actions"),apply=el("button","lte-save","設定"),cancel=el("button","","戻す"),message=el("div","lte-message","");
       apply.type="submit";cancel.type="button";message.setAttribute("role","status");actions.append(apply,cancel,message);form.appendChild(actions);
       const indicate=(text="",kind="")=>{message.textContent=text;message.className="lte-message"+(kind?" "+kind:"");};
@@ -2707,7 +2725,6 @@ function ltePanel(d,p){
           if(error){error.input.setAttribute("aria-invalid","true");error.input.focus();indicate(error.text,"error");return;}
           values[spec.key]=value;
         }
-        if(Object.prototype.hasOwnProperty.call(values,"lanIp")){d.ifs[80].ip=values.lanIp;d.ifs[80].mask=values.lanMask;delete values.lanIp;delete values.lanMask;}
         Object.assign(c,values);cfgV++;draw();refreshStatus();indicate("設定を反映しました","success");$("msg").textContent=d.name+"："+card.title+"を設定しました。";
       };
     });
@@ -3301,15 +3318,14 @@ function sampleLte(){
   const p1=addDev("pc",55,205),a=addDev("wa",190,205),x=addDev("lte",325,205),y=addDev("lte",475,205),b=addDev("wa",610,205),p2=addDev("pc",745,205);
   p1.ifs[0].ip="192.168.10.10";p2.ifs[0].ip="192.168.10.11";
   mkLink(p1.id,a.id,0,21);mkLink(a.id,x.id,20,80);mkLink(y.id,b.id,80,20);mkLink(b.id,p2.id,21,0);
-  const mobile=(d,wan,gw,lo,peer,host)=>sc(d,"en;conf t;hostname "+host+";bridge ieee enable;bridge ieee aging-time 60;int GigaEthernet0.0;ip address "+wan+"/30;no shut;exit;int GigaEthernet1.0;vlan-type port VLAN0 port 1 2;no ip address;no shut;exit;int VLAN0;no ip address;bridge ieee 1;no shut;exit;int loopback0.0;ip address "+lo+"/32;no shut;exit;int l2tp0;l2tp encapsulation l2tpv3;l2tp timeout 60;l2tp hostname "+host+";l2tp source loopback0.0;l2tp peer "+peer+";bridge ieee 1 port-protected;bridge ip tcp adjust-mss 1312;no shut;exit;ip route "+peer+"/32 "+gw+";led vpn l2tp;end");
-  mobile(a,"192.168.1.82","192.168.1.81","172.16.24.4","172.16.24.5","VPN1");
-  mobile(b,"192.168.1.86","192.168.1.85","172.16.24.5","172.16.24.4","VPN2");
-  const config=(d,other,lan,local,remote,gw)=>{
-    d.ifs[80].ip=lan;d.ifs[80].mask="255.255.255.252";
+  const mobile=(d,wan,gw,lo,peer,host)=>sc(d,"en;conf t;hostname "+host+";bridge ieee enable;bridge ieee aging-time 60;int GigaEthernet0.0;ip address "+wan+"/24;no shut;exit;int GigaEthernet1.0;vlan-type port VLAN0 port 1 2;no ip address;no shut;exit;int VLAN0;no ip address;bridge ieee 1;no shut;exit;int loopback0.0;ip address "+lo+"/32;no shut;exit;int l2tp0;l2tp encapsulation l2tpv3;l2tp timeout 60;l2tp hostname "+host+";l2tp source loopback0.0;l2tp peer "+peer+";bridge ieee 1 port-protected;bridge ip tcp adjust-mss 1312;no shut;exit;ip route "+peer+"/32 "+gw+";led vpn l2tp;end");
+  mobile(a,"192.168.1.82",LTE_LAN1_IP,"172.16.24.4","172.16.24.5","VPN1");
+  mobile(b,"192.168.1.86",LTE_LAN1_IP,"172.16.24.5","172.16.24.4","VPN2");
+  const config=(d,other,local,remote,gw)=>{
     Object.assign(d.lte,{vpnEnabled:true,ipsecEnabled:true,gateway:other.lte.sim,local,remote,psk:"training-lte",routeEnabled:true,routeDest:local,routeGw:gw});
   };
-  config(x,y,"192.168.1.81","172.16.24.4","172.16.24.5","192.168.1.82");
-  config(y,x,"192.168.1.85","172.16.24.5","172.16.24.4","192.168.1.86");
+  config(x,y,"172.16.24.4","172.16.24.5","192.168.1.82");
+  config(y,x,"172.16.24.5","172.16.24.4","192.168.1.86");
   sel=x.id;cfgV++;draw();panel();$("msg").textContent="LTEサンプル：PC1 → VPN1 → LTE1 ⇄ LTE2 → VPN2 → PC2。PC1から192.168.10.11へPing。LTEを選択してGUI設定を確認。";
 }
 function sampleVpn() {
