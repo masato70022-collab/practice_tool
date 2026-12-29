@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build: v103 -->
+<!-- build: v104 -->
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>システム練成ツール</title>
@@ -199,6 +199,16 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 @keyframes okaRainbow{from{background-position:0% 50%}to{background-position:100% 50%}}
 @media(prefers-reduced-motion:reduce){#okaButton.on{animation-duration:6s}}
 /* Version is visible in every layout, even when the descriptive subtitle is hidden. */
+#networkWarnings{flex:0 0 auto;margin-top:4px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:12px;min-width:0}
+#warningSummary{cursor:pointer;padding:3px 8px;color:var(--sub);font-weight:600}
+#networkWarnings[data-severity="warning"] #warningSummary{color:#b45309}
+#networkWarnings[data-severity="error"] #warningSummary{color:#dc2626}
+:root[data-theme="dark"] #networkWarnings[data-severity="warning"] #warningSummary{color:#fbbf24}
+:root[data-theme="dark"] #networkWarnings[data-severity="error"] #warningSummary{color:#fca5a5}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #networkWarnings[data-severity="warning"] #warningSummary{color:#fbbf24}:root:not([data-theme="light"]) #networkWarnings[data-severity="error"] #warningSummary{color:#fca5a5}}
+#warningList{margin:0;padding:0 12px 6px 29px;max-height:112px;overflow:auto;overflow-wrap:anywhere}
+#warningList li{padding:2px 0}
+#warningList li[data-level="error"]{font-weight:600}
 #appVersion{display:inline-block;font-size:12px;font-weight:700;line-height:1.4;padding:3px 8px;margin-left:4px;border:1.5px solid var(--acc);border-radius:6px;color:var(--acc);background:var(--panel);vertical-align:middle;white-space:nowrap}
 /* Desktop workspace uses exactly the available viewport; only long panes scroll internally. */
 :root[data-layout="pc"]{height:100%;overflow:hidden}
@@ -225,8 +235,9 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
-<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">ver.103</span><small>IOS風CLI / スタティック・RIP・OSPF・再配送・ACL</small></div><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="themeButton" aria-label="ダークモード" aria-pressed="false">ダークモード</button><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></header>
+<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">ver.104</span><small>IOS風CLI / スタティック・RIP・OSPF・再配送・ACL</small></div><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="themeButton" aria-label="ダークモード" aria-pressed="false">ダークモード</button><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></header>
 <div class="wrap"><div id="networkPane"><div id="mobileActions"><button id="mobileTools">機器・サンプル</button><button id="mobileFit">全体表示</button><button id="mobileFiles">保存・読込</button></div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
+<details id="networkWarnings"><summary id="warningSummary">アドレス診断</summary><ul id="warningList"></ul></details>
 <div id="linkDetail" hidden style="border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:12px;position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;box-shadow:0 6px 24px rgba(0,0,0,.35);margin:0;font-size:14px;"></div><div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで機器と接続ポートを順に選択します。</div></div>
 <div class="box" id="pn">機器をクリックして選択</div></div>
 
@@ -476,6 +487,65 @@ function reach(d, i, active=false) {
   }
   return res;
 }
+// ARP is local to a reachable L2 segment (including VLANs and established bridges).
+function addressedNeighbors(d,i,active=false){
+  const seen=new Set();
+  return reach(d,i,active).filter(e=>{
+    const f=e.d.ifs[e.i],key=e.d.id+":"+e.i;
+    if(!ok(f)||seen.has(key))return false;seen.add(key);return true;
+  });
+}
+function sameOnLink(a,b){
+  return NET(a.ip,a.mask)===NET(b.ip,a.mask)&&NET(a.ip,b.mask)===NET(b.ip,b.mask);
+}
+function addressDiagnostics(){
+  const issues=[],byDevice=new Map(),byIp=new Map(),neighborCache=new Map(),pairKeys=new Set();
+  const key=(d,i)=>d.id+":"+i;
+  const neighbors=(d,i)=>{const k=key(d,i);if(!neighborCache.has(k))neighborCache.set(k,addressedNeighbors(d,i));return neighborCache.get(k);};
+  const label=(d,i)=>d.name+" "+(d.t==="pc"?"LAN":IF[i]||"IF"+i);
+  const report=(level,message,devices)=>{
+    issues.push({level,message});
+    devices.forEach(d=>{const prior=byDevice.get(d.id)||[];prior.push({level,message});byDevice.set(d.id,prior);});
+  };
+  const pair=(kind,a,b)=>{const k=kind+":"+ [key(a.d,a.i),key(b.d,b.i)].sort().join("|");if(pairKeys.has(k))return false;pairKeys.add(k);return true;};
+  const isLteAccess=e=>e.d.t==="lte"&&e.i===80&&e.d.ifs[80].ip===LTE_LAN1_IP||
+    e.d.wa&&e.i===20&&links.some(l=>l.a===e.d.id&&l.ia===20&&get(l.b)?.t==="lte"&&l.ib===80||l.b===e.d.id&&l.ib===20&&get(l.a)?.t==="lte"&&l.ia===80);
+  for(const d of devs){
+    d.ifs.forEach((f,i)=>{
+      if(!ok(f)||!portOn(d,i))return;
+      const list=byIp.get(f.ip)||[];list.push({d,i,f});byIp.set(f.ip,list);
+    });
+  }
+  for(const [ip,entries] of byIp){
+    if(entries.length<2)continue;
+    for(let i=0;i<entries.length;i++)for(let j=i+1;j<entries.length;j++){
+      const a=entries[i],b=entries[j];
+      const local=a.d===b.d||neighbors(a.d,a.i).some(e=>e.d===b.d&&e.i===b.i)||neighbors(b.d,b.i).some(e=>e.d===a.d&&e.i===a.i);
+      if(local)report("error","IP重複 "+ip+"："+label(a.d,a.i)+" と "+label(b.d,b.i)+"（同一機器または同一L2区間）",[a.d,b.d]);
+      else if(!(isLteAccess(a)&&isLteAccess(b)))report("warning","別L2区間で同じIP "+ip+"："+label(a.d,a.i)+" と "+label(b.d,b.i)+"（ARP競合はありませんが、相互接続時の経路に注意）",[a.d,b.d]);
+    }
+  }
+  for(const l of links){
+    const a={d:get(l.a),i:l.ia},b={d:get(l.b),i:l.ib};
+    const f=a.d.ifs[a.i],g=b.d.ifs[b.i];
+    if(!ok(f)||!ok(g)||!portOn(a.d,a.i)||!portOn(b.d,b.i)||sameOnLink(f,g)||!pair("subnet",a,b))continue;
+    report("warning","サブネット不一致："+label(a.d,a.i)+" "+f.ip+"/"+B(f.mask)+" ⇔ "+label(b.d,b.i)+" "+g.ip+"/"+B(g.mask)+"（直接通信に注意）",[a.d,b.d]);
+  }
+  for(const d of devs.filter(d=>d.t==="pc")){
+    const f=d.ifs[0];if(!ok(f)||!portOn(d,0))continue;
+    const peers=neighbors(d,0),routers=peers.filter(e=>e.d.t==="rt"||e.d.t==="lte");
+    if(routers.length&&!routers.some(e=>sameOnLink(f,e.d.ifs[e.i]))){
+      const e=routers[0];
+      if(pair("subnet",{d,i:0},e))report("warning","PCと接続先のサブネット不一致："+label(d,0)+" "+f.ip+"/"+B(f.mask)+" ⇔ "+label(e.d,e.i)+" "+e.d.ifs[e.i].ip+"/"+B(e.d.ifs[e.i].mask),[d,e.d]);
+    }
+    if(d.gw){
+      if(!pcGwValid(d))report("error",d.name+"：デフォルトゲートウェイ "+d.gw+" は同一サブネットの有効なホストIPではありません",[d]);
+      else if(!peers.some(e=>e.d.ifs[e.i].ip===d.gw))report("warning",d.name+"：デフォルトゲートウェイ "+d.gw+" にARP到達できません",[d]);
+    }
+  }
+  issues.sort((a,b)=>Number(b.level==="error")-Number(a.level==="error"));
+  return {issues,byDevice};
+}
 function reachOld(d, i) {
   const res = [], seen = /* @__PURE__ */ new Set([d.id]), q = [];
   links.forEach((l) => {
@@ -507,9 +577,11 @@ const adj = (r, cov, key) => {
   if(!routingOn(r))return o;
   r.ifs.forEach((f, i) => {
     if (!cov(r, f) || r[key].pas.includes(IF[i])) return;
-    reach(r, i).forEach((e) => {
+    const segment=reach(r,i);
+    if(segment.some(e=>ok(e.d.ifs[e.i])&&e.d.ifs[e.i].ip===f.ip))return;
+    segment.forEach((e) => {
       const g = e.d.ifs[e.i];
-      if (e.d.t === "rt" && routingOn(e.d) && e.d[key] && ok(g) && cov(e.d, g) && !e.d[key].pas.includes(IF[e.i]) && NET(g.ip, g.mask) === NET(f.ip, f.mask) && B(g.mask) === B(f.mask) && (key!=="ospf"||ospfArea(r,f)===ospfArea(e.d,g))) o.push({ r, i, o: e.d, oi: e.i });
+      if (e.d.t === "rt" && routingOn(e.d) && e.d[key] && ok(g) && !segment.some(x=>x!==e&&x.d.ifs[x.i]?.ip===g.ip&&(x.d!==e.d||x.i!==e.i)&&ok(x.d.ifs[x.i])) && cov(e.d, g) && !e.d[key].pas.includes(IF[e.i]) && NET(g.ip, g.mask) === NET(f.ip, f.mask) && B(g.mask) === B(f.mask) && (key!=="ospf"||ospfArea(r,f)===ospfArea(e.d,g))) o.push({ r, i, o: e.d, oi: e.i });
     });
   });
   return o;
@@ -833,10 +905,11 @@ function fwd(s, dip, sip, dep = 0, underlay=false,active=true) {
     if(!egress)egress=cur2.ifs[oi].ip;
     sip = sip || cur2.ifs[oi].ip;
     if (cur2.t === "rt" && !acl(cur2, oi, "out", sip, dip)) return { err: cur2.name + " " + IF[oi] + " outACL\u3067\u62D2\u5426", path, hops };
-    const e = reach(cur2, oi,active).find((x) => {
-      const f = x.d.ifs[x.i];
-      return ok(f) && f.ip === nh;
-    });
+    const segment=addressedNeighbors(cur2,oi,active),localIp=cur2.ifs[oi].ip;
+    if(segment.some(x=>x.d.ifs[x.i].ip===localIp))return {err:cur2.name+": IP conflict "+localIp+" (duplicate address on local L2 segment)",path,hops};
+    const responders=segment.filter(x=>x.d.ifs[x.i].ip===nh);
+    if(responders.length>1)return {err:cur2.name+": ARP conflict "+nh+" (multiple responders)",path,hops};
+    const e=responders[0];
     if (!e) return { err: cur2.name + ": ARP\u5931\u6557 " + nh, path, hops };
     if (e.d.t === "rt" && !acl(e.d, e.i, "in", sip, dip)) return { err: e.d.name + " " + IF[e.i] + " inACL\u3067\u62D2\u5426", path: [...path, ...e.path.slice(1)], hops };
     path.push(...e.path.slice(1));
@@ -2312,7 +2385,17 @@ function captureDrawState(){
     s.a.ifs.forEach(f=>{if(!f||!f.tun||!f.tagVlans)return;try{const t=l2s(s.a,f);if(!t.ok||t.B!==s.b)return;const remote=t.B.ifs[t.bp];Object.entries(f.tagVlans).forEach(([n,id])=>{if(s.a.ifs[100+Number(n)]&&Object.entries(remote?.tagVlans||{}).some(([rn,rid])=>rid===id&&t.B.ifs[100+Number(rn)]))tags.add(id);});}catch(e){}});
     tagsBySession.set(s,[...tags].sort((a,b)=>a-b));
   });
-  return {adjL,vs,tagsBySession,lteUp,colors:{sub2:css("--sub"),txt:css("--text"),pnl:css("--panel"),acc:css("--acc"),ln:css("--line")}};
+  return {adjL,vs,tagsBySession,lteUp,warnings:addressDiagnostics(),colors:{sub2:css("--sub"),txt:css("--text"),pnl:css("--panel"),acc:css("--acc"),ln:css("--line")}};
+}
+function renderAddressWarnings(warnings){
+  const box=$("networkWarnings"),summary=$("warningSummary"),list=$("warningList");
+  if(!box||!summary||!list)return;
+  const errors=warnings.issues.filter(x=>x.level==="error").length,total=warnings.issues.length;
+  box.dataset.severity=errors?"error":total?"warning":"ok";
+  summary.textContent=total?"アドレス診断：エラー "+errors+"件 / 注意 "+(total-errors)+"件":"アドレス診断：異常なし";
+  list.replaceChildren();
+  if(!total){box.open=false;return;}
+  warnings.issues.forEach(w=>{const li=document.createElement("li");li.dataset.level=w.level;li.textContent=(w.level==="error"?"エラー：":"注意：")+w.message;list.appendChild(li);});
 }
 function draw(positionOnly=false){
   ensureSvgLayers();
@@ -2323,6 +2406,7 @@ function draw(positionOnly=false){
     topologyLayer.replaceChildren();svgNodes=[];
     tb.querySelectorAll("button[data-m]").forEach(b=>b.classList.toggle("on",b.dataset.m===mode));
     drawState=captureDrawState();
+    renderAddressWarnings(drawState.warnings);
   }
   svgPass={reuse,cursor:0};
   try{drawGeometry(drawState);if(reuse&&svgPass.cursor!==svgNodes.length)throw DRAW_SHAPE_CHANGED;}
@@ -2499,6 +2583,14 @@ function drawGeometry(state) {
         const address=el("text",{x,y,"text-anchor":"middle","font-size":10,"font-weight":600,fill:i===0?txt:color,style:"pointer-events:none"},g);
         address.textContent=text;
       });
+    }
+    const problems=state.warnings.byDevice.get(d.id);
+    if(problems?.length){
+      const error=problems.some(w=>w.level==="error"),x=Math.min(790,d.x+26),y=Math.max(10,d.y-25);
+      const marker=el("g",{"aria-label":problems.map(w=>w.message).join(" / ")},g);
+      const tip=el("title",{},marker);tip.textContent=problems.map(w=>w.message).join("\n");
+      el("circle",{cx:x,cy:y,r:9,fill:error?"#dc2626":"#b45309",stroke:"#fff","stroke-width":1},marker);
+      const symbol=el("text",{x,y:y+4,"text-anchor":"middle","font-size":12,"font-weight":700,fill:"#fff"},marker);symbol.textContent="!";
     }
     g.onpointerdown=e=>{e.stopPropagation();down(d,e);};
   });
