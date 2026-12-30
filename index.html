@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build: v113 -->
+<!-- build: v110 -->
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>システム練成ツール</title>
@@ -236,51 +236,11 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 :root[data-layout="pc"] #pn>.lte-ui{flex:1 1 0;min-height:0;overflow:auto;padding-right:2px}
 @media(max-width:900px){:root[data-layout="pc"] .wrap{grid-template-columns:minmax(0,1fr) minmax(240px,40%);padding:6px;gap:6px}}
 @media(max-height:600px){:root[data-layout="pc"] .appHeader{padding:5px 8px}:root[data-layout="pc"] #tools{max-height:36%}:root[data-layout="pc"] #pn>.con{min-height:80px}}
-
-/* Compact workspace: one tool strip, two overlay palettes, and optional full-width diagram. */
-#tools{display:flex;align-items:center;align-content:flex-start;gap:5px;flex-wrap:wrap;margin:0 0 5px;min-width:0}
-#tools>button,#tools .grade-samples>button{min-height:32px;padding:4px 8px;font-size:12px;white-space:nowrap}
-#tools .grade-samples{padding-left:10px;gap:5px;margin-left:auto}
-#tools .grade-samples>button{min-width:38px}
-#tools .tool-menu-toggle[aria-expanded="true"]{border-color:var(--acc);color:var(--acc)}
-#tools .tool-menu-toggle.has-active{border-color:var(--acc);color:var(--acc)}
-.tool-palette{position:fixed;z-index:10005;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 28px #0004;overflow:auto;max-width:calc(100vw - 16px);min-width:0;overscroll-behavior:contain}
-.tool-palette[hidden]{display:none!important}
-#tools .tool-palette>button,#tools .tool-palette .device-tool-group>button{min-height:38px;padding:5px 8px;font-size:13px;white-space:normal}
-#tools .tool-palette .device-tool-group{width:100%;min-width:0}
-#tools .tool-palette .device-tool-group>button:first-child{flex:1;min-width:0}
-#tools .tool-palette .device-tool-group>.device-info{width:38px;min-width:38px;padding:0}
-#tools .tool-palette .device-tool-group>.device-info>span{margin:auto}
-#mobileFiles{display:none}
-:root[data-layout="pc"] #tools{overflow:visible;max-height:none;flex:none}
-:root[data-layout="pc"] .wrap{grid-template-columns:minmax(0,1fr) clamp(290px,32%,440px);padding:6px 8px;gap:6px}
-:root[data-layout="pc"] #tools>button,:root[data-layout="pc"] #tools .grade-samples>button{min-height:32px;padding:4px 8px}
-:root[data-layout="pc"] #msg{max-height:2.7em}
-:root[data-workspace="wide"]:not([data-layout="mobile"]) .wrap{grid-template-columns:minmax(0,1fr)}
-:root[data-workspace="wide"]:not([data-layout="mobile"]) #pn{display:none}
-:root[data-workspace="wide"][data-layout="standard"] #cw{height:calc(100vh - 145px);height:calc(100dvh - 145px);min-height:220px;aspect-ratio:auto}
-:root[data-layout="mobile"]{height:100%;overflow:hidden}
-:root[data-layout="mobile"] body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;min-height:0}
-:root[data-layout="mobile"] .appHeader{flex:0 0 auto}
-:root[data-layout="mobile"] .wrap{flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr);overflow:hidden}
-:root[data-layout="mobile"] #networkPane{display:flex;flex-direction:column;min-height:0;overflow:hidden}
-:root[data-layout="mobile"] #tools{display:flex;flex:none;overflow:visible;gap:4px;margin-bottom:4px}
-:root[data-layout="mobile"] #tools>button,:root[data-layout="mobile"] #tools .grade-samples>button{min-height:36px;padding:3px 7px;font-size:12px}
-:root[data-layout="mobile"] #workspaceWide{display:none}
-:root[data-layout="mobile"] #mobileFiles{display:inline-block}
-:root[data-layout="mobile"] #cw,:root[data-layout="mobile"][data-menu="tools"] #cw,:root[data-layout="mobile"][data-menu="files"] #cw{flex:1 1 0;height:auto;min-height:0}
-:root[data-layout="mobile"] #msg{flex:none;max-height:2.7em;overflow:auto;margin-top:3px}
-:root[data-layout="mobile"] #pn{min-height:0;overflow:auto;overscroll-behavior:contain}
-:root[data-layout="mobile"][data-tab="cli"] #networkPane{display:none}
-:root[data-layout="mobile"][data-tab="net"] #pn{display:none}
-:root[data-layout="mobile"] .diagnostic-panel{margin-top:3px}
-@media(max-width:900px){:root[data-layout="pc"] .wrap{grid-template-columns:minmax(0,1fr) minmax(230px,34%)}}
-@media(max-width:480px){#tools{gap:4px}#tools .grade-samples{padding-left:7px;gap:4px}#tools .grade-samples>button{min-width:32px}}
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
-<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">ver.113</span></div><div class="headerActions"><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="themeButton" aria-label="ダークモード" aria-pressed="false">ダークモード</button><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></div></header>
-<div class="wrap"><div id="networkPane"><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
+<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">ver.112</span></div><div class="headerActions"><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="themeButton" aria-label="ダークモード" aria-pressed="false">ダークモード</button><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></div></header>
+<div class="wrap"><div id="networkPane"><div id="mobileActions"><button id="mobileTools">機器・サンプル</button><button id="mobileFit">全体表示</button><button id="mobileFiles">保存・読込</button></div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
 <details id="networkWarnings" class="diagnostic-panel"><summary id="warningSummary">アドレス診断</summary><ul id="warningList"></ul></details>
 <details id="routingWarnings" class="diagnostic-panel"><summary id="routingWarningSummary">ルーティング診断</summary><ul id="routingWarningList"></ul></details>
 <div id="linkDetail" hidden style="border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:12px;position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;box-shadow:0 6px 24px rgba(0,0,0,.35);margin:0;font-size:14px;"></div><div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで機器と接続ポートを順に選択します。</div></div>
@@ -2272,7 +2232,7 @@ function el(n,a,p){
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v);
 const tb = $("tools");
 let activeSample=null;
-function selectSample(key){activeSample=key;tb.querySelectorAll("button[data-sample]").forEach(b=>{const on=b.dataset.sample===key;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});sampleToggle.classList.toggle("has-active",Array.from(sampleTools.querySelectorAll("button[data-sample]")).some(b=>b.dataset.sample===key));}
+function selectSample(key){activeSample=key;tb.querySelectorAll("button[data-sample]").forEach(b=>{const on=b.dataset.sample===key;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});}
 const deviceHelpContent={
   pc:{title:"PC（端末）",role:"ネットワークを利用し、他の端末や機器と通信を行う端末です。",features:["IPアドレス・サブネットマスクの設定","デフォルトゲートウェイの設定","Ping・Tracertによる疎通・経路確認"]},
   sw:{title:"L2スイッチ",role:"MACアドレスを基にEthernetフレームを転送し、同一ネットワーク内の機器を接続する装置です。",features:["Ethernetフレームの転送","VLANによるネットワークの分割","アクセスポート・トランクポートの設定"]},
@@ -2327,38 +2287,7 @@ document.addEventListener("keydown",e=>{
     stops[next].focus();
   }
 });
-
-const deviceTools=document.createElement("div"),sampleTools=document.createElement("div");
-const deviceToggle=document.createElement("button"),sampleToggle=document.createElement("button");
-let openToolPalette=null;
-function closeToolPalette(focus=false){
-  if(!openToolPalette)return;
-  const {panel,trigger}=openToolPalette;openToolPalette=null;
-  panel.hidden=true;trigger.setAttribute("aria-expanded","false");
-  if(focus)trigger.focus();
-}
-function placeToolPalette(){
-  if(!openToolPalette)return;
-  const {panel,trigger}=openToolPalette,r=trigger.getBoundingClientRect(),margin=8;
-  const w=Math.min(panel===deviceTools?360:330,Math.max(0,innerWidth-margin*2));
-  panel.style.width=w+"px";panel.style.left=Math.max(margin,Math.min(r.left,innerWidth-w-margin))+"px";
-  const below=innerHeight-r.bottom-margin,above=r.top-margin,down=below>=Math.min(180,above);
-  const available=Math.max(0,down?below:above);
-  panel.style.maxHeight=available+"px";
-  panel.style.top=down?(r.bottom+4)+"px":Math.max(margin,r.top-4-panel.getBoundingClientRect().height)+"px";
-}
-function setupToolPalette(panel,trigger,id,label){
-  panel.id=id;panel.className="tool-palette";panel.hidden=true;panel.setAttribute("role","group");panel.setAttribute("aria-label",label);
-  trigger.className="tool-menu-toggle";trigger.type="button";trigger.textContent=label+" ▾";trigger.setAttribute("aria-controls",id);trigger.setAttribute("aria-expanded","false");
-  trigger.onclick=()=>{if(openToolPalette?.panel===panel){closeToolPalette();return;}closeToolPalette();openToolPalette={panel,trigger};panel.hidden=false;trigger.setAttribute("aria-expanded","true");placeToolPalette();};
-  tb.appendChild(panel);
-}
-setupToolPalette(deviceTools,deviceToggle,"devicePalette","機器追加");
-setupToolPalette(sampleTools,sampleToggle,"samplePalette","サンプル");
-document.addEventListener("pointerdown",e=>{if(openToolPalette&&$("deviceHelp").hidden&&!openToolPalette.panel.contains(e.target)&&!openToolPalette.trigger.contains(e.target))closeToolPalette();});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!e.defaultPrevented&&openToolPalette&&$("deviceHelp").hidden){closeToolPalette(true);e.preventDefault();}});
-window.addEventListener("resize",()=>{if(openToolPalette)placeToolPalette();});
-window.addEventListener("scroll",()=>{if(openToolPalette)placeToolPalette();},{passive:true});
+const toolHeading=document.createElement("span");toolHeading.textContent="機器・操作ボタン";toolHeading.style.cssText="display:block;flex-basis:100%;width:100%;font-size:12px;color:var(--sub);line-height:1.4;margin:2px 0 0;";const topTools=document.createElement("div");topTools.style.cssText="display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;width:100%;flex-basis:100%";const deviceTools=document.createElement("div");deviceTools.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1 1 auto;min-width:0";deviceTools.appendChild(toolHeading);topTools.appendChild(deviceTools);tb.appendChild(topTools);
 [["sel", "\u9078\u629E"], ["del", "\u524A\u9664"], ["pc", "PC"], ["sw", "\u30B9\u30A4\u30C3\u30C1"], ["rt", "\u30EB\u30FC\u30BF\u30FC"], ["l3", "L3\u30B9\u30A4\u30C3\u30C1"], ["wa", "モバイルルーター"], ["lte","LTE"], ["link", "\u30B1\u30FC\u30D6\u30EB"], ["reset", "\u30EA\u30BB\u30C3\u30C8"]].forEach(([m, l]) => {
   const b = document.createElement("button");
   b.textContent = l;
@@ -2392,7 +2321,6 @@ window.addEventListener("scroll",()=>{if(openToolPalette)placeToolPalette();},{p
       const [nx, ny] = newSpot(), d = addDev(m, nx, ny);
       if(!d){$("msg").textContent="LTEのSIMアドレスを使い切りました（最大254台）。";return;}
       sel = d.id;
-      closeToolPalette(true);
       draw();
       panel();
       return;
@@ -2408,23 +2336,26 @@ window.addEventListener("scroll",()=>{if(openToolPalette)placeToolPalette();},{p
     const glyph=document.createElement("span");glyph.textContent="i";glyph.setAttribute("aria-hidden","true");info.appendChild(glyph);
     info.addEventListener("click",()=>openDeviceHelp(m,info));
     group.appendChild(b);group.appendChild(info);deviceTools.appendChild(group);
-  }else tb.appendChild(b);
+  }else deviceTools.appendChild(b);
 });
-// Keep frequent actions immediately available; the remaining buttons live in overlay palettes.
-tb.insertBefore(deviceToggle,tb.querySelector('button[data-m="link"]'));
-tb.insertBefore(sampleToggle,tb.querySelector('button[data-m="reset"]'));
 {
+  const br = document.createElement("div");
+  br.style.cssText = "flex-basis:100%;height:0;border-top:1px solid var(--line);margin-top:6px";
+  tb.appendChild(br);
+  const lb = document.createElement("span");
+  lb.textContent = "\u30B5\u30F3\u30D7\u30EB";
+  lb.style.cssText = "display:block;flex-basis:100%;width:100%;font-size:12px;color:var(--sub);line-height:1.4;margin:2px 0 0;";
+  tb.appendChild(lb);
   [["\u30EB\u30FC\u30BF\u30FC", sampleRouter], ["L3\u30B9\u30A4\u30C3\u30C1", sampleL3], ["IPsec VPN", sampleVpn], ["L2TP VPN", sampleL2tp], ["LTE",sampleLte], ["VPN VLAN", sampleWaVlan], ["再配送ランダム", sampleRedisRandom], ["\u30E9\u30F3\u30C0\u30E0", randNet]].forEach(([l, f]) => {
     const b = document.createElement("button");
     b.textContent = l;
     b.dataset.sample = l;
     b.setAttribute("aria-pressed","false");
     b.onclick = () => {
-      closeToolPalette(true);
       f();
       selectSample(l);
     };
-    if(l==="ランダム")tb.insertBefore(b,tb.querySelector('button[data-m="reset"]'));else sampleTools.appendChild(b);
+    tb.appendChild(b);
   });
   const zb = document.createElement("button");
   zb.className = "zoomb";
@@ -2433,11 +2364,7 @@ tb.insertBefore(sampleToggle,tb.querySelector('button[data-m="reset"]'));
   zb.onclick = () => {
     resetMobileZoom();
   };
-  tb.insertBefore(zb,tb.querySelector('button[data-m="reset"]'));
-  const wide=document.createElement("button");wide.id="workspaceWide";wide.textContent="図を拡大";wide.title="設定欄を隠して構成図を広げる";wide.setAttribute("aria-pressed","false");
-  wide.onclick=()=>{const root=document.documentElement,on=root.dataset.workspace!=="wide";root.dataset.workspace=on?"wide":"";wide.textContent=on?"設定を表示":"図を拡大";wide.setAttribute("aria-pressed",String(on));wide.title=on?"設定欄を再表示する":"設定欄を隠して構成図を広げる";closeToolPalette();};
-  tb.insertBefore(wide,tb.querySelector('button[data-m="reset"]'));
-  const files=document.createElement("button");files.id="mobileFiles";files.textContent="保存・読込";tb.appendChild(files);
+  tb.appendChild(zb);
   const grades=document.createElement("span");
   grades.className="grade-samples";
   grades.setAttribute("role","group");
@@ -3876,7 +3803,7 @@ function setupLayoutPicker(){
  let value=window.matchMedia("(max-width: 700px) and (pointer: coarse)").matches?"mobile":"standard";try{const v=localStorage.getItem(key);if(["standard","pc","mobile"].includes(v))value=v;}catch(e){}
  const apply=v=>{
  const cw=$("cw"),prev=root.dataset.layout,b=document.querySelector(".zoomb");
- closeToolPalette();root.dataset.layout=v;root.dataset.menu="";root.dataset.workspace="";$("workspaceWide").textContent="図を拡大";$("workspaceWide").setAttribute("aria-pressed","false");$("workspaceWide").title="設定欄を隠して構成図を広げる";picker.value=v;setLayoutTab("net");
+ root.dataset.layout=v;root.dataset.menu="";picker.value=v;setLayoutTab("net");
  if(v==="pc")window.scrollTo(0,0);
  if(v==="mobile"){resetMobileZoom();}
  else {resetMobileZoom();}
@@ -3884,9 +3811,10 @@ function setupLayoutPicker(){
 };
  apply(value);
  picker.onchange=()=>{apply(picker.value);try{localStorage.setItem(key,picker.value);}catch(e){}};
- document.querySelectorAll("#mobileNav button").forEach(b=>b.onclick=()=>{closeToolPalette();setLayoutTab(b.dataset.tab);const d=get(sel),ci=$("ci");if(d&&ci)refreshCandidates(d,ci);});
+ document.querySelectorAll("#mobileNav button").forEach(b=>b.onclick=()=>{setLayoutTab(b.dataset.tab);const d=get(sel),ci=$("ci");if(d&&ci)refreshCandidates(d,ci);});
+ $("mobileTools").onclick=()=>{root.dataset.menu=root.dataset.menu==="tools"?"":"tools";};
  $("mobileFiles").onclick=()=>{root.dataset.menu=root.dataset.menu==="files"?"":"files";};
- 
+ $("mobileFit").onclick=resetMobileZoom;
 }
 function setupThemeButton(){
   const root=document.documentElement,button=$("themeButton"),system=window.matchMedia("(prefers-color-scheme: dark)"),key="practice_tool.theme.v1";
