@@ -239,7 +239,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
-<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">ver.110</span></div><div class="headerActions"><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="themeButton" aria-label="ダークモード" aria-pressed="false">ダークモード</button><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></div></header>
+<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">ver.111</span></div><div class="headerActions"><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="themeButton" aria-label="ダークモード" aria-pressed="false">ダークモード</button><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></div></header>
 <div class="wrap"><div id="networkPane"><div id="mobileActions"><button id="mobileTools">機器・サンプル</button><button id="mobileFit">全体表示</button><button id="mobileFiles">保存・読込</button></div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
 <details id="networkWarnings" class="diagnostic-panel"><summary id="warningSummary">アドレス診断</summary><ul id="warningList"></ul></details>
 <details id="routingWarnings" class="diagnostic-panel"><summary id="routingWarningSummary">ルーティング診断</summary><ul id="routingWarningList"></ul></details>
@@ -3316,7 +3316,7 @@ function resetAll() {
   $("msg").textContent = "\u5168\u524A\u9664\u3057\u307E\u3057\u305F\u3002";
 }
 // Rotate through scenario families in shuffled order; parameters and topology vary within each family.
-const RANDOM_FAMILIES=["routed","redistribution","acl","l2tp","ipsec","tagged","multi","lte","lte-tagged","lte-filter"];
+const RANDOM_FAMILIES=["routed","redistribution","acl","l2tp","ipsec","tagged","multi","lte","lte-tagged","lte-filter","campus","hub","diamond","ring","mesh","static-mesh","vlsm","dmz","mixed-tree","hybrid"];
 let randomBag=[],lastRandomFamily=null;
 function randNet(){
   if(!randomBag.length){
@@ -3329,8 +3329,9 @@ function randNet(){
   sel=plan.focus.id;cfgV++;draw();panel();
   const check=plan.checks.find(c=>c.ok),blocked=plan.checks.find(c=>!c.ok);
   $("msg").textContent="ランダム："+plan.title+"｜"+devs.length+"台"+
-    (check?"｜"+check.a.name+" → "+check.b.ifs[0].ip+" Ping成功":"")+
-    (blocked?"｜"+blocked.a.name+" → "+blocked.b.ifs[0].ip+" は遮断（"+plan.blockReason+"）":"");
+    (check?"｜"+check.a.name+" → "+check.b.ifs[0].ip+" にPing（疎通目標）":"")+
+    (blocked?"｜"+blocked.a.name+" → "+blocked.b.ifs[0].ip+" は遮断（"+plan.blockReason+"）":"")+
+    (plan.failover?"｜迂回演習："+plan.failover.a.d.name+" Gi0/"+plan.failover.pa+" をshutdown":"");
   return plan;
 }
 function buildRandomScenario(family){
@@ -3386,6 +3387,166 @@ function buildRandomScenario(family){
   const l2=(idx,src,peer,tail,name)=>"int L2TP"+idx+";l2tp encapsulation l2tpv3;l2tp timeout 60;l2tp hostname "+name+";l2tp source "+src+";l2tp peer "+peer+";"+tail+";no shut;exit;";
   const taggedTail=(vl,tag)=>"vlan-type tagged VLAN"+(vl+10)+" tag-id "+tag;
   const tag=int(2,8)*10;
+
+  // Advanced scenarios: graph-based instead of the old linear WAN generator.
+  const advanced=["campus","hub","diamond","ring","mesh","static-mesh","vlsm","dmz","mixed-tree","hybrid"];
+  if(advanced.includes(family)){
+    const nodes=[],edges=[],clients=[];
+    const N=(kind,x,y)=>{const n=node(kind,x,y);n.passive=[];n.prefixes=[];nodes.push(n);return n;};
+    const prefix=(n,ip,bits,port)=>{n.prefixes.push({ip,bits});if(port!=null)n.passive.push(port);};
+    const port=(n,ip,bits,cost)=>{const p=n.ports++,mask=S(MK(bits));ipIf(n,p,ip,mask);if(cost!=null)n.cfg.splice(n.cfg.length-1,0,"ip ospf cost "+cost);return p;};
+    const connect=(a,b,proto="ospf",cost=1,subnet=null)=>{
+      const sub=subnet||wan(edges.length)+".0",left=S((I(sub)+1)>>>0),right=S((I(sub)+2)>>>0);
+      const pa=port(a,left,30,proto==="ospf"?cost:null),pb=port(b,right,30,proto==="ospf"?cost:null);
+      link(a.d,b.d,pa,pb);const e={a,b,pa,pb,sub,left,right,proto};edges.push(e);return e;
+    };
+    const address=(sub,bits,offset)=>S((I(sub)+offset)>>>0);
+    const client=(n,x,y,sub,bits=24,offset=10)=>{
+      const gw=address(sub,bits,1),p=pc(x,y,sub.split(".").slice(0,3).join("."),0,gw);
+      p.ifs[0].ip=address(sub,bits,offset);p.ifs[0].mask=S(MK(bits));
+      const pi=port(n,gw,bits);link(n.d,p,pi,0);prefix(n,sub,bits,"g0/"+pi);clients.push(p);return {p,pi};
+    };
+    const subnet=i=>lan(i)+".0";
+    const access=(n,x,y,items)=>{
+      const sw=addDev("sw",x,y),p=n.ports++,vl=items.map(k=>k.v),allow=vl.join(",");
+      const trunk=["switchport mode trunk","switchport trunk allowed vlan "+allow,"no shut","exit"];
+      let ss=[];vl.forEach(v=>{n.cfg.push("vlan "+v,"exit");ss.push("vlan "+v,"exit");});
+      link(n.d,sw,p,0);n.cfg.push("int g0/"+p,...trunk);
+      ss.push("int g0/0",...trunk);
+      items.forEach((k,i)=>{
+        const sub=subnet(k.i),gw=address(sub,24,1),p=pc(k.x,k.y,lan(k.i),0,gw);
+        p.ifs[0].ip=address(sub,24,host+i);
+        n.cfg.push("int vlan "+k.v,"ip address "+gw+" "+mask24,"no shut","exit");
+        prefix(n,sub,24,"Vlan"+k.v);link(sw,p,i+1,0);clients.push(p);
+        ss.push("int g0/"+(i+1),"switchport mode access","switchport access vlan "+k.v,"no shut","exit");
+      });cmd(sw,ss.join(";"));return sw;
+    };
+    const routeTo=(n,sub,bits,hop)=>n.cfg.push("ip route "+sub+" "+S(MK(bits))+" "+hop);
+    const dynamics=(n,proto,redis=[])=>{
+      const nets=edges.filter(e=>e.proto===proto&&(e.a===n||e.b===n)).map(e=>({ip:e.sub,bits:30})).concat(n.prefixes);
+      if(!nets.length)return;
+      if(proto==="rip"){
+        n.cfg.push("router rip","version 2","no auto-summary",...new Set(nets.map(k=>"network "+k.ip.split(".").slice(0,3).join(".")+".0")),
+          ...redis.map(k=>"redistribute "+(k==="ospf"?"ospf 1 metric 1":k)));
+      }else{
+        n.cfg.push("router ospf 1","router-id 10.255."+base+"."+(nodes.indexOf(n)+1),
+          ...nets.map(k=>"network "+k.ip+" "+S((~MK(k.bits))>>>0)+" area 0"),
+          ...redis.map(k=>"redistribute "+k+" subnets"));
+      }
+      n.cfg.push(...n.passive.map(p=>"passive-interface "+p),"exit");
+    };
+    const finish=(title,focus,options={})=>{
+      nodes.forEach(n=>cmd(n.d,n.cfg.join(";")));
+      if(!options.manual)for(let i=0;i<clients.length;i++)for(let j=i+1;j<clients.length;j++)check(clients[i],clients[j]);
+      let failover=options.failover;
+      if(failover){
+        // Pick a test flow actually using the link we ask the learner to shut down.
+        const crosses=(path,e)=>path.some((id,i)=>i>0&&(id===e.a.d.id&&path[i-1]===e.b.d.id||id===e.b.d.id&&path[i-1]===e.a.d.id));
+        const paths=checks.filter(c=>c.ok).map(c=>({c,path:fwd(c.a,c.b.ifs[0].ip,undefined,0,false,false).path||[]}));
+        let selected=paths.find(p=>crosses(p.path,failover));
+        if(!selected)for(const e of edges){selected=paths.find(p=>crosses(p.path,e));if(selected){failover=e;break;}}
+        if(selected){const i=checks.indexOf(selected.c);[checks[0],checks[i]]=[checks[i],checks[0]];}
+        else failover=null;
+      }
+      return {family,title,focus:focus.d,checks,blockReason:options.blockReason||"ACL",failover};
+    };
+    if(family==="campus"){
+      const core=N("rt",400,75),a=N("l3",220,180),b=N("l3",580,180),v=int(10,29);
+      const e=connect(core,a,"ospf",5);connect(core,b,"ospf",5);connect(a,b,"ospf",int(30,60));
+      access(a,220,270,[{i:0,v,x:115,y:365},{i:1,v:v+10,x:325,y:365}]);
+      access(b,580,270,[{i:2,v:v+20,x:475,y:365},{i:3,v:v+30,x:685,y:365}]);
+      nodes.forEach(n=>dynamics(n,"ospf"));
+      return finish("企業キャンパス / コア・L3集約・L2アクセス / VLAN・OSPF冗長経路",a,{failover:e});
+    }
+    if(family==="hub"){
+      const center=N("rt",400,220),positions=[[200,103,45,65],[600,103,755,65],[200,330,45,368],[600,330,755,368]];
+      positions.slice(0,int(3,4)).forEach(([x,y,px,py],i)=>{
+        const n=N(pick(["rt","l3"]),x,y),e=connect(center,n,"static");client(n,px,py,subnet(i));
+        routeTo(center,subnet(i),24,e.right);routeTo(n,"0.0.0.0",0,e.left);
+      });
+      return finish("多拠点WAN / ハブ＆スポーク / 静的ルート・デフォルトルート",center);
+    }
+    if(family==="diamond"){
+      const a=N("rt",145,220),b=N(pick(["rt","l3"]),400,95),c=N(pick(["rt","l3"]),400,345),d=N("rt",655,220);
+      const primary=connect(a,b,"ospf",int(2,6));connect(b,d,"ospf",int(2,6));connect(a,c,"ospf",int(25,60));connect(c,d,"ospf",int(25,60));
+      client(a,35,220,subnet(0));client(d,765,220,subnet(1));
+      nodes.forEach(n=>dynamics(n,"ospf"));
+      return finish("試験風 / ダイヤモンド型 / OSPFコストによる主・予備経路",a,{failover:primary});
+    }
+    if(family==="ring"||family==="mesh"||family==="static-mesh"){
+      const pos=[[155,105],[400,80],[645,105],[645,315],[400,345],[155,315]];
+      const mesh=family!=="ring";
+      pos.forEach(([x,y],i)=>N(mesh&&i%2===0?"l3":pick(["rt","l3"]),x,y));
+      const proto=family==="static-mesh"?"static":pick(["ospf","rip"]),used=new Set(),degree=nodes.map(()=>0);
+      const add=(i,j,cost)=>{const key=[i,j].sort((a,b)=>a-b).join(":");if(i===j||used.has(key)||degree[i]>=3||degree[j]>=3)return false;used.add(key);degree[i]++;degree[j]++;connect(nodes[i],nodes[j],proto,cost);return true;};
+      // A closed L3 ring is safe; extra routed chords create unpredictable meshes without L2 loops.
+      const order=mesh?shuffle([0,1,2,3,4,5]):[0,1,2,3,4,5];
+      order.forEach((i,k)=>add(i,order[(k+1)%order.length],mesh?int(1,30):int(1,8)));
+      if(mesh){const candidates=shuffle(nodes.flatMap((_,i)=>nodes.slice(i+1).map((_,j)=>[i,i+j+1])));let count=0;const target=int(2,3);for(const [i,j] of candidates)if(add(i,j,int(1,30))&&++count>=target)break;}
+      [[0,45,65],[2,755,65],[3,755,365],[5,45,365]].slice(0,mesh?4:int(3,4)).forEach(([i,x,y],k)=>client(nodes[i],x,y,subnet(k)));
+      if(proto==="static"){
+        // For each subnet, compute hop distances from its owning routers.
+        // Forward only toward a strictly closer router, preventing static route loops.
+        const destinations=edges.map(e=>({ip:e.sub,bits:30,owners:[e.a,e.b]})).concat(nodes.flatMap(n=>n.prefixes.map(k=>({...k,owners:[n]}))));
+        for(const dest of destinations){
+          const dist=new Map(dest.owners.map(n=>[n,0])),queue=[...dest.owners];
+          for(let i=0;i<queue.length;i++){
+            const u=queue[i];for(const e of edges){const v=e.a===u?e.b:e.b===u?e.a:null;if(v&&!dist.has(v)){dist.set(v,dist.get(u)+1);queue.push(v);}}
+          }
+          for(const n of nodes){
+            if(!dist.get(n))continue;
+            const target=edges.find(e=>e.a===n&&dist.get(e.b)===dist.get(n)-1||e.b===n&&dist.get(e.a)===dist.get(n)-1);
+            if(!target)throw Error("静的ルートの経路が見つかりません");
+            routeTo(n,dest.ip,dest.bits,target.a===n?target.right:target.left);
+          }
+        }
+        return finish("複雑なランダムメッシュ / 全経路を静的ルーティングで構築",nodes[0]);
+      }
+      nodes.forEach(n=>dynamics(n,proto));return finish((mesh?"複雑なランダムメッシュ / 不規則なL3接続":"拠点間リングWAN / 迂回経路")+" / "+proto.toUpperCase(),nodes[0],{failover:edges[0]});
+    }
+    if(family==="vlsm"){
+      const a=N("rt",170,220),b=N("rt",400,220),c=N(pick(["rt","l3"]),630,220),proto=pick(["rip","ospf"]);
+      const net=x=>lan(0)+"."+x;
+      connect(a,b,proto,1,net(112));connect(b,c,proto,1,net(116));
+      client(a,45,220,net(0),26,int(10,50));client(b,400,355,net(64),27,int(5,25));client(c,755,220,net(96),28,int(3,13));
+      nodes.forEach(n=>dynamics(n,proto));return finish("試験風 / VLSM（/26・/27・/28・/30） / "+proto.toUpperCase(),b);
+    }
+    if(family==="dmz"){
+      const edge=N("rt",260,210),inside=N("l3",520,210),v=int(10,35);
+      connect(edge,inside,"ospf",5);
+      const external=client(edge,65,90,subnet(0)),dmz=client(edge,65,330,subnet(1));
+      access(inside,635,265,[{i:2,v,x:545,y:365},{i:3,v:v+10,x:755,y:365}]);
+      // External users may reach the DMZ but must not enter either internal VLAN.
+      edge.cfg.push("access-list 101 permit ip any "+subnet(1)+" 0.0.0.255","access-list 101 deny ip any "+subnet(2)+" 0.0.0.255","access-list 101 deny ip any "+subnet(3)+" 0.0.0.255","access-list 101 permit ip any any","int g0/"+external.pi,"ip access-group 101 in","exit");
+      nodes.forEach(n=>dynamics(n,"ospf"));
+      check(external.p,dmz.p);check(external.p,clients[2],false);check(external.p,clients[3],false);check(clients[2],clients[3]);check(clients[2],dmz.p);
+      return finish("企業境界 / DMZ・社内VLAN / ACLによる通信制御",edge,{manual:true});
+    }
+    if(family==="mixed-tree"){
+      const center=N("l3",400,220),o1=N("rt",230,105),o2=N("rt",100,190),r1=N("rt",570,105),r2=N("rt",700,190),stub=N("rt",400,335);
+      connect(center,o1,"ospf",3);connect(o1,o2,"ospf",3);connect(center,r1,"rip");connect(r1,r2,"rip");
+      const e=connect(center,stub,"static");client(o2,45,65,subnet(0));client(r2,755,65,subnet(1));client(stub,550,365,subnet(2));
+      routeTo(center,subnet(2),24,e.right);routeTo(stub,"0.0.0.0",0,e.left);
+      dynamics(center,"ospf",["rip","static","connected"]);dynamics(center,"rip",["ospf","static","connected"]);
+      [o1,o2].forEach(n=>dynamics(n,"ospf"));[r1,r2].forEach(n=>dynamics(n,"rip"));
+      return finish("試験風 / 分岐型異種WAN / OSPF・RIP・静的再配送",center);
+    }
+    if(family==="hybrid"){
+      const a=addDev("wa",85,135),x=addDev("lte",225,135),y=addDev("lte",375,135),b=addDev("wa",515,135);
+      const branch=pc(85,45,lan(0),0,lan(0)+".1");clients.push(branch);link(branch,a,0,21);link(a,x,20,80);link(y,b,80,20);
+      const hq=N("l3",515,245),r=N("rt",685,245);
+      const p=port(hq,lan(0)+".1",24);link(b,hq.d,21,p);prefix(hq,subnet(0),24,"g0/"+p);
+      connect(hq,r,"ospf",5);
+      access(hq,330,295,[{i:1,v:20,x:220,y:375},{i:2,v:30,x:420,y:375}]);
+      client(r,755,365,subnet(3));
+      const wa="192.168.1.82",local="172.16.24."+int(10,80),remote="172.16.24."+int(90,150),secret="training-"+int(1000,9999);
+      const mobile=(d,l,q)=>cmd(d,bridge+"int GigaEthernet0.0;ip address "+wa+"/24;no shut;exit;"+plainLAN+"int Loopback0.0;ip address "+l+"/32;no shut;exit;"+l2(0,"Loopback0.0",q,"bridge ieee 1 port-protected;bridge ip tcp adjust-mss 1312",d.name)+"ip route "+q+"/32 "+LTE_LAN1_IP+";led vpn l2tp");
+      mobile(a,local,remote);mobile(b,remote,local);
+      const setup=(d,other,l,q)=>Object.assign(d.lte,{vpnEnabled:true,ipsecEnabled:true,gateway:other.lte.sim,local:l,remote:q,psk:secret,routeEnabled:true,routeDest:l,routeGw:wa});
+      setup(x,y,local,remote);setup(y,x,remote,local);nodes.forEach(n=>dynamics(n,"ospf"));
+      return finish("企業・遠隔拠点 / LTE・IPsec・L2TPv3＋本社VLAN・OSPF（全機器）",hq);
+    }
+  }
   if(["routed","redistribution","acl"].includes(family)){
     const n=family==="redistribution"?4:int(2,4);
     const protocols=family==="redistribution"?shuffle(["static","rip","ospf"]):Array(n-1).fill(pick(["static","rip","ospf"]));
