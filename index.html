@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<!-- build: v124 -->
+<!-- build: v125 -->
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no,email=no,address=no,date=no,url=no">
 <title>システム練成ツール</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -60,6 +61,11 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 .con .cfg-ipsec-policy{color:#7dd3fc}
 .con .cfg-ipsec-profile{color:#c4b5fd}
 .con .cfg-psk{color:#ff8d91}
+/* CLI addresses are text, not navigation targets. Preserve selection and copying. */
+#terminalLog a,#linkDetail a{color:inherit!important;text-decoration:none!important;pointer-events:none}
+#cv a{pointer-events:none}
+.literal-ip{font:inherit;color:inherit;white-space:nowrap}
+.literal-ip>span{font:inherit;color:inherit}
 .con.pc-cmd,.pl.pc-cmd,.pl.pc-cmd input{background:#000;color:#ddd;font-family:Consolas,"Courier New",monospace}.con.pc-cmd{white-space:pre;overflow:auto}.pl.pc-cmd input{caret-color:#fff}.hint{font-size:12px;color:var(--sub);margin-top:6px}
 .qk{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.qk button{padding:8px 14px;font-size:14px;min-height:44px;min-width:44px}
 .wrap>div{min-width:0}.zoomb{display:none}button{touch-action:manipulation}
@@ -269,11 +275,11 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
-<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">ver.124</span></div><div class="headerActions"><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="themeButton" aria-label="ダークモード" aria-pressed="false">ダークモード</button><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></div></header>
-<div class="wrap"><div id="networkPane"><div id="mobileActions"><button id="mobileTools">機器・サンプル</button><button id="mobileFit">全体表示</button><button id="mobileFiles">保存・読込</button></div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
+<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">ver.125</span></div><div class="headerActions"><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="themeButton" aria-label="ダークモード" aria-pressed="false">ダークモード</button><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></div></header>
+<div class="wrap"><div id="networkPane"><div id="mobileActions"><button id="mobileTools">機器・サンプル</button><button id="mobileFit">全体表示</button><button id="mobileFiles">保存・読込</button></div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" class="notranslate" translate="no" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
 <details id="networkWarnings" class="diagnostic-panel"><summary id="warningSummary">アドレス診断</summary><ul id="warningList"></ul></details>
 <details id="routingWarnings" class="diagnostic-panel"><summary id="routingWarningSummary">ルーティング診断</summary><ul id="routingWarningList"></ul></details>
-<div id="linkDetail" hidden style="border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:12px;position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;box-shadow:0 6px 24px rgba(0,0,0,.35);margin:0;font-size:14px;"></div><div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで機器と接続ポートを順に選択します。</div></div>
+<div id="linkDetail" class="notranslate" translate="no" hidden style="border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:12px;position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;box-shadow:0 6px 24px rgba(0,0,0,.35);margin:0;font-size:14px;"></div><div class="hint" id="msg">ルーター(R1〜R4)をクリックするとCLIが開きます。ケーブルモードで機器と接続ポートを順に選択します。</div></div>
 <div class="box" id="pn">機器をクリックして選択</div></div>
 
 <div id="faultDialog" hidden><section class="fault-card" role="dialog" aria-modal="true" aria-labelledby="faultTitle"><div class="fault-head"><h2 id="faultTitle">障害切り分け演習</h2><button id="faultClose" type="button" aria-label="閉じる">×</button></div>
@@ -2592,6 +2598,12 @@ function draw(positionOnly=false){
   catch(e){if(e!==DRAW_SHAPE_CHANGED)throw e;svgPass=null;draw();return;}
   finally{svgPass=null;}
 }
+// Break auto-link recognition on the SVG-only label. Its accessible name stays exact.
+function svgIpLabel(node,text){
+  const visible=text.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,ip=>ip.replace(/\./g,".\u200b"));
+  if(node.textContent!==visible||node.childElementCount)node.textContent=visible;
+  if(node.getAttribute("aria-label")!==text)node.setAttribute("aria-label",text);
+}
 function drawGeometry(state) {
   const {sub2,txt,pnl,acc,ln}=state.colors;
   const {adjL,vs,lteUp}=state, pillQ = [], used = /* @__PURE__ */ new Set(), RC = { RIP: "#f59e0b", OSPF: "#2563eb", STATIC: "#64748b" }, glow = (l, A, Bb, ox, oy) => {
@@ -2643,7 +2655,7 @@ function drawGeometry(state) {
       [[A,l.ia],[Bb,l.ib]].forEach(([d,i])=>{
         const f=d.ifs[i], row=document.createElement("div");
         row.style.cssText="margin-top:8px;overflow-wrap:anywhere;";
-        row.textContent=d.name+" "+(d.t==="pc"?"LAN":IF[i])+" : "+(f&&V(f.ip)&&V(f.mask)?f.ip+"/"+B(f.mask)+" ("+f.mask+")":"IP未設定");
+        appendLiteralText(row,d.name+" "+(d.t==="pc"?"LAN":IF[i])+" : "+(f&&V(f.ip)&&V(f.mask)?f.ip+"/"+B(f.mask)+" ("+f.mask+")":"IP未設定"));
         detail.appendChild(row);
       });
       detail.hidden=false;
@@ -2662,7 +2674,7 @@ function drawGeometry(state) {
       const f = p.ifs[i];
       if (f && V(f.ip) && V(f.mask)) {
         const k = p.t === "pc" ? 0.30 : 0.28, a = el("text", { x: p.x + (q.x - p.x) * k + ox, y: p.y + (q.y - p.y) * k + (p.t === "pc" ? -3 : 8) + oy, "font-size": 9, "text-anchor": "middle", fill: acc, stroke: pnl, "stroke-width": 3, "paint-order": "stroke", style: "pointer-events:none" });
-        a.textContent = f.ip + "/" + B(f.mask);
+        svgIpLabel(a,f.ip + "/" + B(f.mask));
       }
     });
   });
@@ -2765,7 +2777,7 @@ function drawGeometry(state) {
         const width=Math.max(78,text.length*6.1+12),x=Math.max(width/2+2,Math.min(798-width/2,d.x)),y=firstY+i*15;
         el("rect",{x:x-width/2,y:y-11,width,height:14,rx:4,fill:pnl,stroke:i===0?"#07867d":sub2,"stroke-width":0.8,style:"pointer-events:none"},g);
         const address=el("text",{x,y,"text-anchor":"middle","font-size":10,"font-weight":600,fill:i===0?txt:color,style:"pointer-events:none"},g);
-        address.textContent=text;
+        svgIpLabel(address,text);
       });
     }
     const problems=[...(state.warnings.byDevice.get(d.id)||[]),...(state.routingWarnings.byDevice.get(d.id)||[])];
@@ -3061,7 +3073,7 @@ function panel() {
   if(d.t==="lte"){ltePanel(d,p);return;}
   let h = `<b>${d.name}</b>`;
   if (d.t === "pc") h += `<label>IP\u30A2\u30C9\u30EC\u30B9</label><input data-k="ip" value="${d.ifs[0].ip}"><label>\u30B5\u30D6\u30CD\u30C3\u30C8\u30DE\u30B9\u30AF</label><input data-k="mask" value="${d.ifs[0].mask}"><label>\u30C7\u30D5\u30A9\u30EB\u30C8\u30B2\u30FC\u30C8\u30A6\u30A7\u30A4</label><input data-k="gw" value="${d.gw}">`;
-  h += `<div class="con ${d.t==="pc"?"pc-cmd":""}" id="con"><div class="terminal-log" id="terminalLog"></div></div><div class="pl ${d.t==="pc"?"pc-cmd":""}"><span id="pr"></span><input id="ci" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"></div><div id="mobileAssist"><label><input type="checkbox" id="assistToggle">コマンド入力補助</label><div id="mobileCandidates"></div></div><div class="qk" id="qk"></div><div class="hint">${d.t !== "pc" ? "Tab\u3067\u88DC\u5B8C / ? \u3067\u30B3\u30DE\u30F3\u30C9\u4E00\u89A7 / \u2191\u2193\u3067\u5C65\u6B74 / \u4F8B: show ip route" : "ping x.x.x.x / tracert x.x.x.x / ipconfig / cls / help"}</div>`;
+  h += `<div class="con ${d.t==="pc"?"pc-cmd":""}" id="con"><div class="terminal-log notranslate" id="terminalLog" translate="no"></div></div><div class="pl ${d.t==="pc"?"pc-cmd":""}"><span id="pr"></span><input id="ci" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"></div><div id="mobileAssist"><label><input type="checkbox" id="assistToggle">コマンド入力補助</label><div id="mobileCandidates"></div></div><div class="qk" id="qk"></div><div class="hint">${d.t !== "pc" ? "Tab\u3067\u88DC\u5B8C / ? \u3067\u30B3\u30DE\u30F3\u30C9\u4E00\u89A7 / \u2191\u2193\u3067\u5C65\u6B74 / \u4F8B: show ip route" : "ping x.x.x.x / tracert x.x.x.x / ipconfig / cls / help"}</div>`;
   p.innerHTML = h;
   const validatePc=()=>{if(d.t!=="pc")return;const f=d.ifs[0];p.querySelectorAll("[data-k]").forEach(input=>{const k=input.dataset.k,value=input.value.trim();let msg="";if(k==="ip"&&value&&(!V(value)||(cmask(f.mask)&&!validHost(value,f.mask))))msg="有効なホストIPアドレスを入力してください";if(k==="mask"&&(!cmask(value)||value==="0.0.0.0"))msg="有効なサブネットマスクを入力してください";if(k==="gw"&&value&&!pcGwValid(d))msg="同一サブネットの有効なゲートウェイを入力してください";const warning=faultExercise?"":msg;input.setCustomValidity(warning);input.setAttribute("aria-invalid",String(!!warning));input.title=warning;input.style.borderColor=warning?"#dc2626":"";});};
   p.querySelectorAll("[data-k]").forEach((i) => i.oninput = () => {
@@ -3307,6 +3319,19 @@ function configValueParts(line, section) {
   }
   return {section:line.charAt(0)===" "?section:null};
 }
+// Keep the actual string unmodified. Separate IPv4 octets into distinct inline text nodes
+// so text-node-level automatic linkifiers don't mistake addresses for web links.
+function appendLiteralText(parent,text){
+  const re=/\b(?:\d{1,3}\.){3}\d{1,3}\b/g;let last=0,match;
+  while((match=re.exec(text))){
+    if(match.index>last)parent.appendChild(document.createTextNode(text.slice(last,match.index)));
+    const addr=document.createElement("span");addr.className="literal-ip notranslate";addr.setAttribute("translate","no");
+    const octets=match[0].split(".");
+    octets.forEach((octet,i)=>{const part=document.createElement("span");part.textContent=octet+(i<3?".":"");addr.appendChild(part);});
+    parent.appendChild(addr);last=re.lastIndex;
+  }
+  if(last<text.length)parent.appendChild(document.createTextNode(text.slice(last)));
+}
 function renderTerminalConfig(log, text) {
   const frag=document.createDocumentFragment();
   let section=null;
@@ -3314,11 +3339,11 @@ function renderTerminalConfig(log, text) {
     if(i)frag.appendChild(document.createTextNode("\n"));
     const part=configValueParts(line,section);
     section=part.section;
-    if(!part.kind){frag.appendChild(document.createTextNode(line));return;}
-    frag.appendChild(document.createTextNode(part.prefix));
+    if(!part.kind){appendLiteralText(frag,line);return;}
+    appendLiteralText(frag,part.prefix);
     const value=document.createElement("span");
     value.className="cfg-"+part.kind;
-    value.textContent=part.value;
+    appendLiteralText(value,part.value);
     frag.appendChild(value);
   });
   log.textContent="";
@@ -3330,7 +3355,7 @@ function out(d) {
   const log = $("terminalLog");
   if (!log) return;
   const terminalText=d.out.join("\n");
-  if(d.wa)renderTerminalConfig(log,terminalText);else log.textContent=terminalText;
+  if(d.wa)renderTerminalConfig(log,terminalText);else{log.textContent="";appendLiteralText(log,terminalText);}
   c.scrollTop = c.scrollHeight;
   $("pr").textContent = d.t === "pc" ? pcPrompt(d) : prompt(d);
 }
