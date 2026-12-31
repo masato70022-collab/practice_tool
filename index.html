@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build: v120 -->
+<!-- build: v121 -->
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>システム練成ツール</title>
@@ -261,7 +261,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
-<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">ver.120</span></div><div class="headerActions"><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="themeButton" aria-label="ダークモード" aria-pressed="false">ダークモード</button><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></div></header>
+<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">ver.121</span></div><div class="headerActions"><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="themeButton" aria-label="ダークモード" aria-pressed="false">ダークモード</button><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></div></header>
 <div class="wrap"><div id="networkPane"><div id="mobileActions"><button id="mobileTools">機器・サンプル</button><button id="mobileFit">全体表示</button><button id="mobileFiles">保存・読込</button></div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
 <details id="networkWarnings" class="diagnostic-panel"><summary id="warningSummary">アドレス診断</summary><ul id="warningList"></ul></details>
 <details id="routingWarnings" class="diagnostic-panel"><summary id="routingWarningSummary">ルーティング診断</summary><ul id="routingWarningList"></ul></details>
@@ -270,7 +270,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 
 <div id="faultDialog" hidden><section class="fault-card" role="dialog" aria-modal="true" aria-labelledby="faultTitle"><div class="fault-head"><h2 id="faultTitle">障害切り分け演習</h2><button id="faultClose" type="button" aria-label="閉じる">×</button></div>
 <div id="faultSetup"><label for="faultSample">使用するサンプル</label><select id="faultSample"></select><label for="faultDifficulty">難易度</label><select id="faultDifficulty"><option value="1">初級（障害1箇所）</option><option value="2">中級（障害2箇所）</option><option value="3">上級（障害3箇所）</option></select><label class="fault-check"><input id="faultDiagnostics" type="checkbox">自動診断・機器の警告を表示する</label><p>正常なサンプルにランダムに障害を挿入します。演習中の構成は自動保存されません。終了すると元の構成に戻ります。</p><div class="fault-actions"><button class="fault-start" id="faultStart" type="button">演習開始</button></div><p id="faultError" class="fault-ng" hidden></p></div>
-<div id="faultActive" hidden><p id="faultObjective"></p><div id="faultRepairProgress" aria-live="polite"></div><p class="fault-condition-label">通信条件</p><div id="faultResults" class="fault-results"></div><p id="faultScore"></p><div class="fault-actions"><button id="faultCheck" class="fault-start" type="button">復旧判定</button><button id="faultHint" type="button">ヒント</button><button id="faultAnswer" type="button">解答</button><button id="faultRetry" type="button">同じ問題を再挑戦</button><button id="faultEnd" type="button">演習終了</button></div><div id="faultReveal" hidden></div></div></section></div>
+<div id="faultActive" hidden><p id="faultObjective"></p><div id="faultRepairProgress" aria-live="polite"></div><p class="fault-condition-label">通信条件</p><div id="faultResults" class="fault-results"></div><p id="faultScore"></p><div class="fault-actions"><button id="faultHint" type="button">ヒント</button><button id="faultAnswer" type="button">解答</button><button id="faultRetry" type="button">同じ問題を再挑戦</button><button id="faultEnd" type="button">演習終了</button></div><div id="faultReveal" hidden></div></div></section></div>
 <div id="deviceHelp" hidden><section class="device-help-dialog" role="dialog" aria-modal="true" aria-labelledby="deviceHelpTitle" aria-describedby="deviceHelpRole"><div class="device-help-head"><h2 id="deviceHelpTitle"></h2><button type="button" id="deviceHelpClose" aria-label="閉じる">×</button></div><figure class="device-help-figure"><div class="device-help-image" id="deviceHelpImage" role="img" aria-label="機器の外観イメージ"></div><figcaption id="deviceHelpCaption">外観イメージ（参考）</figcaption></figure><p class="device-help-role" id="deviceHelpRole"></p><h3>主な機能</h3><ul id="deviceHelpFunctions"></ul><p class="device-help-training" id="deviceHelpTraining" hidden></p><div class="device-help-source" id="deviceHelpSource" hidden><span id="deviceHelpSourceName">出典：NECマグナスコミュニケーションズ</span><br><a id="deviceHelpOfficial" href="https://www.necmagnus.com/products/iotm2m/um310r.html" target="_blank" rel="noopener noreferrer">uM310R 公式製品情報・製品写真</a><br><a id="deviceHelpCatalog" href="https://www.necmagnus.com/products/iotm2m/um310r-leaflet202210.pdf" target="_blank" rel="noopener noreferrer">公式カタログ（2022年10月）</a><div id="deviceHelpPhotoRow" hidden><a id="deviceHelpPhoto" target="_blank" rel="noopener noreferrer">写真出典</a></div></div></section></div>
 <nav id="mobileNav" aria-label="画面切替"><button data-tab="net">構成図</button><button data-tab="cli">設定</button></nav>
 <script>
@@ -3986,11 +3986,11 @@ function closeFaultDialog(){if($("faultDialog").hidden)return;$("faultDialog").h
 function openFaultDialog(){
   faultTrigger=document.activeElement;$("faultDialog").hidden=false;
   $("faultSetup").hidden=!!faultExercise;$("faultActive").hidden=!faultExercise;
-  if(faultExercise)renderFaultProgress(true);else {$("faultError").hidden=true;if(FAULT_SAMPLES.some(x=>x[0]===activeSample))$("faultSample").value=activeSample;}
+  if(faultExercise)renderFaultProgress();else {$("faultError").hidden=true;if(FAULT_SAMPLES.some(x=>x[0]===activeSample))$("faultSample").value=activeSample;}
   $("faultClose").focus();
 }
 function faultGoalText(e){return e.sample+" / "+["","初級","中級","上級"][e.level]+"：障害"+e.faults.length+"箇所。正常時の通信を復旧し、意図された通信分離を維持してください。";}
-function renderFaultProgress(check=false){
+function renderFaultProgress(){
   const e=faultExercise;if(!e)return;
   $("faultObjective").textContent=faultGoalText(e);
   const repaired=e.faults.filter(faultRepaired).length,total=e.faults.length;
@@ -4002,14 +4002,14 @@ function renderFaultProgress(check=false){
   e.pairs.forEach(p=>{
     const valid=get(p.a)?.ifs[0]?.ip===p.aip&&get(p.b)?.ifs[0]?.ip===p.bip;
     integrity=integrity&&valid;
-    const actual=check&&valid?faultProbe(p):null,pass=check&&valid&&actual===p.expected;if(pass)score++;
+    const actual=valid?faultProbe(p):null,pass=valid&&actual===p.expected;if(pass)score++;
     const row=document.createElement("div"),left=document.createElement("span"),right=document.createElement("span");row.className="fault-row";
     left.textContent=p.an+" → "+p.bn+" ("+p.bip+")｜"+(p.expected?"疎通":"遮断");
-    right.textContent=check?(pass?"OK":"NG"):"未判定";right.className=check?(pass?"fault-ok":"fault-ng"):"";row.append(left,right);results.appendChild(row);
+    right.textContent=pass?"OK":"NG";right.className=pass?"fault-ok":"fault-ng";row.append(left,right);results.appendChild(row);
   });
-  const networkOk=check&&integrity&&score===e.pairs.length,success=networkOk&&repaired===total;
-  $("faultScore").textContent=check?(success?"復旧完了！ 全障害・通信条件を達成しました。":score+" / "+e.pairs.length+" 通信条件達成"+(networkOk?"（未復旧の設定あり）":repaired===total?"（通信条件を確認してください）":"")):"CLI・GUIで修正後、復旧判定を押してください。";
-  $("faultScore").className=check?(networkOk?"fault-ok":"fault-ng"):"";
+  const networkOk=integrity&&score===e.pairs.length,success=networkOk&&repaired===total;
+  $("faultScore").textContent=success?"復旧完了！ 全障害・通信条件を達成しました。":score+" / "+e.pairs.length+" 通信条件達成"+(networkOk?"（未復旧の設定あり）":repaired===total?"（通信条件を確認してください）":"");
+  $("faultScore").className=networkOk?"fault-ok":"fault-ng";
   if(success)$("msg").textContent="障害演習：復旧完了（"+e.sample+"）。";
 }
 function setFaultButton(){
@@ -4031,7 +4031,7 @@ function startFaultExercise(){
   }catch(err){
     restoreFaultSnapshot(prior);faultExercise=oldExercise;faultBuilding=false;draw();panel();const msg=$("faultError");msg.hidden=false;msg.textContent=err.message;return;
   }finally{faultBuilding=false;}
-  draw();panel();resetMobileZoom();$("msg").textContent="障害演習："+sample+"｜障害"+level+"箇所。障害演習中ボタンで目標・復旧判定・ヒントを表示。";
+  draw();panel();resetMobileZoom();$("msg").textContent="障害演習："+sample+"｜障害"+level+"箇所。障害演習中ボタンで目標・復旧状況・ヒントを表示。";
   closeFaultDialog();
 }
 function revealFault(answer){
@@ -4044,9 +4044,9 @@ function revealFault(answer){
 function setupFaultExercise(){
   const picker=$("faultSample");FAULT_SAMPLES.forEach(([label])=>{const option=document.createElement("option");option.value=label;option.textContent=label;picker.appendChild(option);});
   $("faultClose").onclick=closeFaultDialog;$("faultDialog").onclick=e=>{if(e.target===$("faultDialog"))closeFaultDialog();};
-  $("faultStart").onclick=startFaultExercise;$("faultCheck").onclick=()=>renderFaultProgress(true);
+  $("faultStart").onclick=startFaultExercise;
   $("faultHint").onclick=()=>revealFault(false);$("faultAnswer").onclick=()=>revealFault(true);
-  $("faultRetry").onclick=()=>{if(!faultExercise)return;restoreFaultSnapshot(faultExercise.initial);faultExercise.hintStep=0;$("faultReveal").hidden=true;draw();panel();renderFaultProgress(false);$("msg").textContent="障害演習：同じ問題を再挑戦中。";closeFaultDialog();};
+  $("faultRetry").onclick=()=>{if(!faultExercise)return;restoreFaultSnapshot(faultExercise.initial);faultExercise.hintStep=0;$("faultReveal").hidden=true;draw();panel();renderFaultProgress();$("msg").textContent="障害演習：同じ問題を再挑戦中。";closeFaultDialog();};
   $("faultEnd").onclick=()=>leaveFaultExercise(true);
   document.addEventListener("keydown",e=>{if($("faultDialog").hidden)return;if(e.key==="Escape"){e.preventDefault();closeFaultDialog();}else if(e.key==="Tab"){const focusable=Array.from($("faultDialog").querySelectorAll("button,select,input")).filter(x=>x.getClientRects().length&&!x.disabled),i=focusable.indexOf(document.activeElement);if(focusable.length){e.preventDefault();focusable[(i+(e.shiftKey?-1:1)+focusable.length)%focusable.length].focus();}}});
 }
