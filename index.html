@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build: v125 -->
+<!-- build: v126 -->
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="format-detection" content="telephone=no,email=no,address=no,date=no,url=no">
@@ -16,6 +16,11 @@
 <meta name="claude:search" content="ルーター・L3スイッチ・VPN(VPNルータ)・PCをつないでIOS風CLIで設定するネットワーク学習用シミュレーター。RIP/OSPF/スタティック、VLAN、L2TPv3、IPsec、bridge ieeeに対応し、サンプルとランダム構成を備えます。Packet Tracerのような教育用ツール。">
 <script>
 try{var savedTheme=localStorage.getItem("practice_tool.theme.v1");if(savedTheme==="light"||savedTheme==="dark")document.documentElement.dataset.theme=savedTheme;}catch(e){}
+// Start with the seasonal preference before first paint, using the device's local calendar.
+function newYearDefault(date){return date.getMonth()===11&&date.getDate()===31||date.getMonth()===0&&date.getDate()<=7;}
+var newYearEnabled=newYearDefault(new Date());
+try{var savedNewYear=localStorage.getItem("practice_tool.newyear.v1");if(savedNewYear==="on"||savedNewYear==="off")newYearEnabled=savedNewYear==="on";}catch(e){}
+document.documentElement.dataset.newYear=newYearEnabled?"on":"off";
 </script>
 <style>
 :root{--bg:#f4f6f9;--panel:#fff;--text:#1d2733;--sub:#5b6a7a;--line:#c5ced8;--acc:#0a7cff;--ok:#1a9b4b;--cv:#fbfcfe;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -79,6 +84,21 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 .appHeader{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}.appTitle{min-width:0;overflow-wrap:anywhere}
 .headerActions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px 10px;margin-left:auto;max-width:100%}
 .headerActions audio{display:none}
+/* New Year decor lives in the header: no animation or objects over the network canvas. */
+.newyear-decoration{display:none}
+:root[data-new-year="on"] .appHeader{
+  background-image:linear-gradient(110deg,rgba(180,26,39,.13),transparent 42%,rgba(214,168,65,.12)),repeating-linear-gradient(135deg,transparent 0 15px,rgba(212,167,67,.055) 15px 16px);
+  border-bottom-color:#c8a34c;box-shadow:inset 0 3px #bd2c3c,inset 0 -1px rgba(209,163,55,.5);
+}
+:root[data-new-year="on"] .newyear-decoration{display:inline-flex;align-items:center;vertical-align:middle;gap:4px;white-space:nowrap;line-height:1.15}
+.newyear-kadomatsu{font-size:23px;line-height:1}
+.newyear-greeting{font-size:12px;font-weight:700;letter-spacing:.09em;color:#a62d36;border:1px solid #b9913b;border-radius:4px;padding:3px 5px;background:#fff5d8}
+:root[data-new-year="on"] #newYearButton{border-color:#c49b3d;background:#fbefc8;color:#7b2630;font-weight:700}
+:root[data-new-year="on"] #cw{border-color:#c8a34c}
+:root[data-new-year="on"] #pn{border-color:#c8a34c}
+@media(max-width:650px){.newyear-kadomatsu{font-size:19px}.newyear-greeting{font-size:10px;padding:2px 3px}:root[data-new-year="on"] .newyear-decoration{gap:2px}#newYearButton{white-space:nowrap}}
+@media(max-width:390px){.newyear-decoration .newyear-right{display:none}}
+
 :root[data-layout="mobile"] .headerActions{gap:4px 6px}
 #saveStatus[hidden]{display:none}.headerTopology{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;margin-left:auto;max-width:100%;font-size:11px;font-weight:400}.headerTopology button{font-size:inherit;white-space:nowrap;min-height:26px;padding:3px 6px}.headerTopology input[hidden]{display:none}@media(max-width:600px){.headerTopology{font-size:11px;gap:4px}.headerTopology button{min-height:32px;padding:3px 6px}.appHeader{padding:8px 10px}.headerTopology{max-width:100%}}
 
@@ -275,7 +295,7 @@ input{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);borde
 </style></head><body>
 <noscript><div style="margin:12px;padding:12px 14px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font:14px/1.6 sans-serif"><b>このツールを動かすにはJavaScriptが必要です。</b><br>ファイルアプリのプレビュー(Quick Look)や、メールの添付プレビューでは動きません。<br>Safari・Chrome・Edgeなどのブラウザで開いてください。(iPhoneでファイルを直接開く場合は、Documents by Readdle などブラウザ機能のあるアプリを使うか、公開リンクをSafariで開いてください)</div></noscript>
 
-<header class="appHeader"><div class="appTitle">システム練成ツール <span id="appVersion" title="現在のバージョン">ver.125</span></div><div class="headerActions"><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="themeButton" aria-label="ダークモード" aria-pressed="false">ダークモード</button><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></div></header>
+<header class="appHeader"><div class="appTitle"><span class="newyear-decoration" aria-hidden="true"><span class="newyear-kadomatsu">🎍</span></span> システム練成ツール <span id="appVersion" title="現在のバージョン">ver.126</span> <span class="newyear-decoration" aria-hidden="true"><span class="newyear-greeting">謹賀新年</span><span class="newyear-kadomatsu newyear-right">🎍</span></span></div><div class="headerActions"><label class="layoutPicker">画面表示 <select id="layoutMode"><option value="standard">標準（従来）</option><option value="pc">PC</option><option value="mobile">スマホ</option></select></label><button type="button" id="themeButton" aria-label="ダークモード" aria-pressed="false">ダークモード</button><button type="button" id="newYearButton" aria-pressed="false" title="正月飾りを切り替え">正月モード</button><button type="button" id="okaButton" aria-label="おか 音声を再生" title="おか 音声を再生">おか</button><audio id="okaAudio" src="oka.mp3" preload="none"></audio></div></header>
 <div class="wrap"><div id="networkPane"><div id="mobileActions"><button id="mobileTools">機器・サンプル</button><button id="mobileFit">全体表示</button><button id="mobileFiles">保存・読込</button></div><div class="tools" id="tools"></div><div id="cw"><svg id="cv" class="notranslate" translate="no" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg></div>
 <details id="networkWarnings" class="diagnostic-panel"><summary id="warningSummary">アドレス診断</summary><ul id="warningList"></ul></details>
 <details id="routingWarnings" class="diagnostic-panel"><summary id="routingWarningSummary">ルーティング診断</summary><ul id="routingWarningList"></ul></details>
@@ -4145,6 +4165,12 @@ function setupLayoutPicker(){
  $("mobileFiles").onclick=()=>{root.dataset.menu=root.dataset.menu==="files"?"":"files";};
  $("mobileFit").onclick=resetMobileZoom;
 }
+function setupNewYearButton(){
+  const root=document.documentElement,button=$("newYearButton");
+  const apply=on=>{root.dataset.newYear=on?"on":"off";button.setAttribute("aria-pressed",String(on));button.title=on?"正月飾りをオフにする":"正月飾りをオンにする";};
+  apply(root.dataset.newYear==="on");
+  button.onclick=()=>{const on=root.dataset.newYear!=="on";apply(on);try{localStorage.setItem("practice_tool.newyear.v1",on?"on":"off");}catch(e){}};
+}
 function setupThemeButton(){
   const root=document.documentElement,button=$("themeButton"),system=window.matchMedia("(prefers-color-scheme: dark)"),key="practice_tool.theme.v1";
   const isDark=()=>root.dataset.theme?root.dataset.theme==="dark":system.matches;
@@ -4175,6 +4201,7 @@ setupTopologyControls();
 setupFaultExercise();
 setupLayoutPicker();
 setupThemeButton();
+setupNewYearButton();
 let loadedTopology=false;
 try { const raw=localStorage.getItem(SAVE_KEY); if(raw){applyTopology(decodeTopology(raw));loadedTopology=true;} } catch(e){$("saveStatus").hidden=false;$("saveStatus").textContent="保存データを復元できませんでした";}
 if(!loadedTopology){sampleRouter(1);selectSample("ルーター");}
